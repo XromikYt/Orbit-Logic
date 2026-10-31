@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orbit Logic - Конструктор Спутника</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+    <!-- Анимированный космический фон -->
+    <div class="space-background">
+        <div class="stars"></div>
+        <div class="stars2"></div>
+        <div class="stars3"></div>
+        <div class="neon-glow neon-1"></div>
+        <div class="neon-glow neon-2"></div>
+        <div class="neon-glow neon-3"></div>
+        <div class="sun"></div>
+        <div class="sun-glow"></div>
+        <div class="nebula nebula-1"></div>
+        <div class="nebula nebula-2"></div>
+        <div class="shooting-star"></div>
+        <div class="planet-container">
+            <div class="planet">
+                <div class="planet-atmosphere"></div>
+                <div class="planet-surface"></div>
+                <div class="planet-shadow"></div>
+            </div>
+        </div>
+        <div class="orbit orbit-1"><div class="satellite" data-icon="🛰️"></div></div>
+        <div class="orbit orbit-2"><div class="satellite" data-icon="📡"></div></div>
+        <div class="orbit orbit-3"><div class="satellite" data-icon="🚀"></div></div>
+    </div>
+
+    <!-- ЭКРАН ВЫБОРА ТИПА СПУТНИКА -->
+    <div id="typeScreen" class="type-screen">
+        <div class="type-header">
+            <h1>🛰️ ВЫБЕРИТЕ ТИП СПУТНИКА</h1>
+            <p>Каждый тип имеет уникальную конструкцию, набор модулей и задачи</p>
+        </div>
+        <div class="type-cards">
+            <!-- CubeSat -->
+            <div class="type-card" onclick="selectSatelliteType('cubesat', this)">
+                <div class="type-image cubesat-bg">
+                    <img src="https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?w=400&h=300&fit=crop" alt="CubeSat" class="type-photo">
+                    <div class="type-overlay">📦</div>
+                </div>
+                <div class="type-info">
+                    <h2>CUBESAT</h2>
+                    <h3>Кубический нано-спутник</h3>
+                    <div class="type-stats">
+                        <div class="type-stat"><span class="stat-icon">️</span> Макс. масса: 12 кг</div>
+                        <div class="type-stat"><span class="stat-icon">📦</span> 14 уникальных модулей</div>
+                        <div class="type-stat"><span class="stat-icon">🎯</span> IoT, образование, эксперименты</div>
+                    </div>
+                    <p class="type-desc">Компактный куб 10x10x10 см. Идеален для студенческих проектов и легких научных нагрузок.</p>
+                    <button class="select-type-btn">Выбрать</button>
+                </div>
+            </div>
+            <!-- Cylindrical -->
+            <div class="type-card" onclick="selectSatelliteType('cylindrical', this)">
+                <div class="type-image cylindrical-bg">
+                    <img src="https://images.unsplash.com/photo-1516849841032-87cbac4d88f7?w=400&h=300&fit=crop" alt="Cylindrical Satellite" class="type-photo">
+                    <div class="type-overlay">🛢️</div>
+                </div>
+                <div class="type-info">
+                    <h2>КЛАССИКА</h2>
+                    <h3>Цилиндрический спутник</h3>
+                    <div class="type-stats">
+                        <div class="type-stat"><span class="stat-icon">️</span> Макс. масса: 500 кг</div>
+                        <div class="type-stat"><span class="stat-icon">📦</span> 14 уникальных модулей</div>
+                        <div class="type-stat"><span class="stat-icon">🎯</span> Связь, наблюдение Земли</div>
+                    </div>
+                    <p class="type-desc">Классический цилиндр с большими панелями. Мощный и универсальный аппарат для серьезных миссий.</p>
+                    <button class="select-type-btn">Выбрать</button>
+                </div>
+            </div>
+            <!-- Spherical -->
+            <div class="type-card" onclick="selectSatelliteType('spherical', this)">
+                <div class="type-image spherical-bg">
+                    <img src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=400&h=300&fit=crop" alt="Spherical Satellite" class="type-photo">
+                    <div class="type-overlay">⚪</div>
+                </div>
+                <div class="type-info">
+                    <h2>РЕТРО</h2>
+                    <h3>Сферический научный</h3>
+                    <div class="type-stats">
+                        <div class="type-stat"><span class="stat-icon">⚖️</span> Макс. масса: 100 кг</div>
+                        <div class="type-stat"><span class="stat-icon">📦</span> 14 уникальных модулей</div>
+                        <div class="type-stat"><span class="stat-icon">🎯</span> Фундаментальная наука</div>
+                    </div>
+                    <p class="type-desc">Металлический шар с длинными антеннами. Стиль Спутника-1 для фундаментальных научных миссий.</p>
+                    <button class="select-type-btn">Выбрать</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ГЛАВНЫЙ ЭКРАН СБОРКИ -->
+    <div id="mainScreen" class="app-container" style="display: none;">
+        <div class="column warehouse" id="warehouseColumn"></div>
+
+        <div class="column assembly-zone">
+            <h2>️ Зона сборки</h2>
+            <div class="satellite-3d-container" id="satellite3d"></div>
+            <div class="assembly-hint">
+                <p>💡 Перетащите модуль на спутник — он примагнитится к нужной зоне</p>
+                <p>🖱️ Двойной клик по модулю на спутнике — удалить</p>
+            </div>
+        </div>
+
+        <div class="column telemetry">
+            <h2>📊 Телеметрия</h2>
+
+            <div class="orbit-selector tele-orbit">
+                <label for="telemetryOrbitSelect">Считать для орбиты</label>
+                <select id="telemetryOrbitSelect" onchange="updateTelemetry()">
+                    <option value="LEO">LEO (400 км)</option>
+                    <option value="MEO">MEO (20 200 км)</option>
+                    <option value="GEO">GEO (35 786 км)</option>
+                </select>
+            </div>
+
+            <!-- Масса: сухая + топливо против лимита типа; риска — минимальная масса для орбиты -->
+            <section class="tele-card" id="teleMass">
+                <div class="tele-head"><span>⚖️ Масса</span><span class="tele-note" id="massLimit"></span></div>
+                <div class="tele-value" id="totalMass">0 кг</div>
+                <div class="tele-bar" title="Шкала до лимита массы типа; риска — минимум для выбранной орбиты"><i id="massBar"></i><b id="massMinMark"></b></div>
+                <div class="tele-sub" id="fuelMass">—</div>
+            </section>
+
+            <!-- Энергия: средняя генерация за виток против потребления -->
+            <section class="tele-card" id="teleEnergy">
+                <div class="tele-head"><span>⚡ Энергобаланс</span><span class="tele-note">за виток</span></div>
+                <div class="tele-value" id="totalEnergy">0 Вт</div>
+                <div class="tele-bar" title="Какую часть генерации съедает потребление"><i id="energyBar"></i></div>
+                <div class="tele-sub" id="solarPower">—</div>
+            </section>
+
+            <!-- Батарея: хватит ли ёмкости, пока спутник в тени Земли -->
+            <section class="tele-card" id="teleBattery">
+                <div class="tele-head"><span>🔋 Батарея на тень</span><span class="tele-note" id="eclipseInfo">—</span></div>
+                <div class="tele-value" id="batteryInfo">—</div>
+                <div class="tele-bar" title="Установленная ёмкость относительно нужной (запас 25%, разряд до 80%)"><i id="batteryBar"></i></div>
+                <div class="tele-sub" id="batteryNeed">—</div>
+            </section>
+
+            <div class="tele-mini">
+                <div><span>🚀 Скорость</span><b id="orbitalVelocity">—</b></div>
+                <div><span>⏱️ Период</span><b id="orbitalPeriod">—</b></div>
+                <div><span>📦 Модулей</span><b id="totalModules">0</b></div>
+            </div>
+
+            <!-- Предварительная проверка: те же правила, что на сервере -->
+            <section class="tele-checks">
+                <div class="tele-checks-title">Готовность к <span id="checkOrbit">LEO</span></div>
+                <ul id="teleChecks"></ul>
+                <div class="tele-checks-note">Окончательно проверяет сервер при запуске</div>
+            </section>
+
+            <button class="launch-btn" onclick="showOrbitScreen()">🚀 ЗАПУСТИТЬ</button>
+        </div>
+    </div>
+
+    <!-- ЭКРАН ВЫБОРА ОРБИТЫ -->
+    <div id="orbitScreen" class="orbit-screen" style="display: none;">
+        <div class="orbit-header">
+            <h1> Выберите орбиту для запуска</h1>
+            <p>Ваш спутник готов! Куда отправим?</p>
+        </div>
+        <div class="orbit-cards">
+            <div class="orbit-card" onclick="selectOrbit('LEO', this)">
+                <div class="orbit-image leo-bg"></div>
+                <div class="orbit-info">
+                    <h2>LEO</h2>
+                    <h3>Низкая околоземная орбита</h3>
+                    <div class="orbit-stats">
+                        <div class="orbit-stat"><span class="stat-icon">📏</span> Высота: 200–2 000 км</div>
+                        <div class="orbit-stat"><span class="stat-icon">️</span> Период: ~90 мин</div>
+                        <div class="orbit-stat"><span class="stat-icon">📡</span> Низкая задержка связи</div>
+                        <div class="orbit-stat"><span class="stat-icon">⚖️</span> Мин. масса: 10 кг</div>
+                    </div>
+                    <p class="orbit-desc">Идеально для наблюдения Земли, МКС, спутников связи Starlink.</p>
+                    <div class="orbit-requirements">Требования: Солнечная панель, Антенна связи</div>
+                </div>
+            </div>
+            <div class="orbit-card" onclick="selectOrbit('MEO', this)">
+                <div class="orbit-image meo-bg"></div>
+                <div class="orbit-info">
+                    <h2>MEO</h2>
+                    <h3>Средняя околоземная орбита</h3>
+                    <div class="orbit-stats">
+                        <div class="orbit-stat"><span class="stat-icon">📏</span> Высота: 2 000–35 786 км</div>
+                        <div class="orbit-stat"><span class="stat-icon">⏱️</span> Период: 2–24 часа</div>
+                        <div class="orbit-stat"><span class="stat-icon"></span> GPS / ГЛОНАСС навигация</div>
+                        <div class="orbit-stat"><span class="stat-icon">⚖️</span> Мин. масса: 30 кг</div>
+                    </div>
+                    <p class="orbit-desc">Орбита навигационных спутников GPS и ГЛОНАСС.</p>
+                    <div class="orbit-requirements">Требования: GPS-приёмник, Двигатель, Аккумулятор</div>
+                </div>
+            </div>
+            <div class="orbit-card" onclick="selectOrbit('GEO', this)">
+                <div class="orbit-image geo-bg"></div>
+                <div class="orbit-info">
+                    <h2>GEO</h2>
+                    <h3>Геостационарная орбита</h3>
+                    <div class="orbit-stats">
+                        <div class="orbit-stat"><span class="stat-icon">📏</span> Высота: 35 786 км</div>
+                        <div class="orbit-stat"><span class="stat-icon">⏱️</span> Период: 24 часа (синхронно)</div>
+                        <div class="orbit-stat"><span class="stat-icon">📡</span> Постоянное покрытие региона</div>
+                        <div class="orbit-stat"><span class="stat-icon">️</span> Мин. масса: 50 кг</div>
+                    </div>
+                    <p class="orbit-desc">Спутник «висит» над одной точкой Земли. ТВ-вещание, метеорология.</p>
+                    <div class="orbit-requirements">Требования: Мощная антенна, Двигатель, S-band, Термоизоляция</div>
+                </div>
+            </div>
+        </div>
+        <div class="orbit-actions">
+            <button class="back-btn" onclick="backToAssembly()">← Назад к сборке</button>
+            <button class="fly-btn" id="flyBtn" onclick="launchSatellite()" disabled>ПОЛЕТЕТЬ</button>
+        </div>
+        <div class="selected-orbit-info" id="selectedOrbitInfo">
+            <p>👆 Выберите орбиту для активации кнопки запуска</p>
+        </div>
+    </div>
+
+    <!-- ЭКРАН ЗАПУСКА -->
+    <div id="launchScreen" class="launch-screen" style="display: none;">
+        <!-- Анимация выхода на орбиту (рисует launch-scene.js); после запуска остаётся фоном -->
+        <canvas class="launch-scene" id="launchScene" aria-hidden="true"></canvas>
+        <div class="launch-animation" id="launchAnimation">
+            <div class="launch-text">Запуск</div>
+            <div class="launch-stages" id="launchStages"></div>
+        </div>
+        <div class="launch-result" id="launchResult" style="display: none;">
+            <div class="result-grid">
+                <!-- Левая колонка: итог запуска и состав спутника -->
+                <div class="result-main">
+                    <h1 id="resultTitle">Результат</h1>
+                    <p id="resultMessage"></p>
+                    <div class="result-stats" id="resultStats"></div>
+                    <div class="result-modules" id="resultModules" hidden>
+                        <div class="result-section-title"><b>Состав спутника</b><span id="resultModulesTotal"></span></div>
+                        <div id="resultModulesList"></div>
+                    </div>
+                    <div class="result-actions">
+                        <button class="back-btn" id="backToBuildBtn" onclick="returnToAssemblyAfterFailure()" hidden>← Вернуться к сборке</button>
+                        <button class="fly-btn" onclick="resetAll()">Собрать новый спутник</button>
+                    </div>
+                </div>
+
+                <!-- Правая колонка: похожий реальный спутник (только при успехе) -->
+                <aside class="analog-card" id="resultAnalog" hidden>
+                    <div class="analog-kicker">Ваш спутник похож на реальный</div>
+                    <figure class="analog-art">
+                        <img id="analogImg" alt="">
+                        <figcaption id="analogCaption"></figcaption>
+                    </figure>
+                    <div class="analog-name"><h3 id="analogName"></h3><span id="analogNameEn"></span></div>
+                    <div class="analog-meta" id="analogMeta"></div>
+                    <div class="analog-match" id="analogMatch" title="Оценка сходства: конструкция 30% · орбита 25% · масса 20% · начинка 25%">
+                        <span class="analog-match-label" id="analogLabel"></span>
+                        <span class="analog-match-bar"><i id="analogBar"></i></span>
+                        <span class="analog-match-pct" id="analogPct"></span>
+                    </div>
+                    <ul class="analog-why" id="analogWhy"></ul>
+                    <p class="analog-summary" id="analogSummary"></p>
+                    <div class="analog-specs">
+                        <span class="head"></span><span class="head" id="analogSpecName"></span><span class="head">ваш</span>
+                        <span class="key">Масса</span><span class="real" id="analogMass"></span><span class="yours" id="yourMass"></span>
+                        <span class="key">Орбита</span><span class="real" id="analogOrbit"></span><span class="yours" id="yourOrbit"></span>
+                        <span class="key">Корпус</span><span class="real" id="analogClass"></span><span class="yours" id="yourClass"></span>
+                    </div>
+                    <ol class="analog-facts" id="analogFacts"></ol>
+                    <div class="analog-fate"><b>Судьба.</b> <span id="analogFate"></span></div>
+                    <div class="analog-foot">
+                        <a id="analogLink" target="_blank" rel="noopener noreferrer">Статья в Википедии ↗</a>
+                        <span id="analogAlt"></span>
+                    </div>
+                </aside>
+            </div>
+        </div>
+    </div>
+
+    <!-- Шаблоны строк экрана результата (заполняет app.js) -->
+    <template id="tplKpi">
+        <div class="result-kpi"><div class="kpi-label"></div><div class="kpi-value"></div><div class="kpi-sub"></div></div>
+    </template>
+    <template id="tplModuleRow">
+        <div class="result-module"><img class="module-icon" alt=""><span class="module-name"></span><span class="module-tech"></span><span class="module-mass"></span></div>
+    </template>
+
+    <!-- Карточка модуля на складе (заполняет buildWarehouse в app.js) -->
+    <template id="tplModuleCard">
+        <div class="module-card" draggable="true">
+            <img class="module-img" alt="" draggable="false">
+            <div class="module-text">
+                <div class="name"></div>
+                <div class="stats"></div>
+            </div>
+            <button type="button" class="module-info-btn" title="Подробнее о модуле" aria-label="Подробнее о модуле">!</button>
+            <div class="badge"></div>
+        </div>
+    </template>
+
+    <!-- Окно «О модуле»: открывается кнопкой «!» на карточке -->
+    <dialog class="module-dialog" id="moduleDialog" aria-labelledby="mdName">
+        <button type="button" class="module-dialog-close" onclick="closeModuleInfo()" aria-label="Закрыть">✕</button>
+        <div class="module-dialog-head">
+            <img id="mdImage" alt="">
+            <div>
+                <div class="module-dialog-cat" id="mdCategory"></div>
+                <h3 id="mdName"></h3>
+                <div class="module-dialog-count" id="mdCount"></div>
+            </div>
+        </div>
+        <p class="module-dialog-desc" id="mdDescription"></p>
+        <dl class="module-dialog-specs" id="mdSpecs"></dl>
+        <div class="module-dialog-tags" id="mdTags"></div>
+        <div class="module-dialog-actions">
+            <button type="button" class="select-type-btn" id="mdInstall">Установить на спутник</button>
+        </div>
+    </dialog>
+
+    <!-- Плашка состояния каталога модулей (сервер недоступен и т.п.) -->
+    <div class="catalog-banner" id="catalogBanner" hidden>
+        <span id="catalogBannerText"></span>
+        <button type="button" id="catalogRetryBtn" onclick="loadCatalog()" hidden>Повторить</button>
+    </div>
+
+    <script src="launch-scene.js"></script>
+    <script src="app.js"></script>
+
+</body>
+</html>

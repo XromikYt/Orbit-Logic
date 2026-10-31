@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="cell" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f6fd6"/><stop offset="1" stop-color="#173a7a"/></linearGradient>
+<linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6ecf5"/><stop offset="1" stop-color="#7d8aa3"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd27a"/><stop offset="1" stop-color="#b8862e"/></linearGradient>
+<radialGradient id="glowc" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#7fe9ff" stop-opacity=".9"/><stop offset="1" stop-color="#7fe9ff" stop-opacity="0"/></radialGradient>
+</defs>
+<path d="M10 16 Q30 50 54 34" fill="url(#metal)" stroke="#7fe9ff" stroke-width="2"/><path d="M10 16 Q34 24 54 34" fill="none" stroke="#7fe9ff" stroke-width="1.4" opacity=".7"/>
+   <line x1="32" y1="27" x2="22" y2="12" stroke="#c9d6e8" stroke-width="2"/><circle cx="21" cy="10" r="3" fill="#ffb347"/>
+   <line x1="30" y1="38" x2="30" y2="56" stroke="#c9d6e8" stroke-width="3"/><rect x="22" y="54" width="16" height="4" rx="1" fill="#c9d6e8"/>
+</svg>

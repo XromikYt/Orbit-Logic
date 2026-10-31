@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orbit Logic — Конструктор Спутников</title>
+    <link rel="stylesheet" href="start.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Модель SGP4 для расчёта орбиты МКС по TLE (используется в iss-pass.js) -->
+    <script src="https://unpkg.com/satellite.js@5.0.0/dist/satellite.min.js"></script>
+</head>
+<body>
+<!-- Космос еу -->
+<div class="space-bg">
+    <div class="stars stars-1"></div>
+    <div class="stars stars-2"></div>
+    <div class="stars stars-3"></div>
+
+    <div class="nebula nebula-1"></div>
+    <div class="nebula nebula-2"></div>
+    <div class="shooting-star"></div>
+    <div class="shooting-star shooting-star-2"></div>
+</div>
+
+<!-- Навигация -->
+<nav class="top-nav" id="navbar">
+    <div class="nav-logo">
+        <span class="logo-icon">🛰️</span>
+        <span class="logo-text">ORBIT LOGIC</span>
+    </div>
+    <div class="nav-links">
+        <a href="#about" class="nav-link">О проекте</a>
+        <a href="#live" class="nav-link">Реальный космос</a>
+        <a href="#features" class="nav-link">Возможности</a>
+        <a href="#education" class="nav-link">Образование</a>
+        <a href="index.html" class="nav-cta">🚀 Начать миссию</a>
+    </div>
+    <button class="burger" id="burger">
+        <span></span>
+        <span></span>
+        <span></span>
+    </button>
+</nav>
+
+<!-- HERO -->
+<section class="hero" id="about">
+    <div class="hero-content">
+        <div class="hero-badge">🏆 Всероссийский конкурс проектов 2026</div>
+        <h1 class="hero-title">
+            Собери свой<br>
+            <span class="gradient-text hero-big">спутник в космосе</span>
+        </h1>
+        <p class="hero-subtitle">
+            Интерактивный 3D-конструктор для изучения космических технологий,
+            орбитальной механики и спутниковых систем
+        </p>
+        <div class="hero-buttons">
+            <a href="index.html" class="btn-primary">🚀 Начать миссию</a>
+            <a href="#live" class="btn-secondary">📡 Смотреть спутники</a>
+        </div>
+        <div class="orbits-preview">
+            <div class="orbit-card">
+                <div class="orbit-icon">🌍</div>
+                <div class="orbit-name">LEO</div>
+                <div class="orbit-height">400 км</div>
+            </div>
+            <div class="orbit-card">
+                <div class="orbit-icon">🛰️</div>
+                <div class="orbit-name">MEO</div>
+                <div class="orbit-height">20 000 км</div>
+            </div>
+            <div class="orbit-card">
+                <div class="orbit-icon">📡</div>
+                <div class="orbit-name">GEO</div>
+                <div class="orbit-height">35 786 км</div>
+            </div>
+        </div>
+    </div>
+    <div class="earth-container">
+        <div class="earth"></div>
+        <div class="orbit orbit-1">
+            <div class="satellite">🛰️</div>
+        </div>
+        <div class="orbit orbit-2">
+            <div class="satellite">🛰️</div>
+        </div>
+        <div class="orbit orbit-3">
+            <div class="satellite">🛰️</div>
+        </div>
+    </div>
+</section>
+
+<!-- РЕАЛЬНЫЙ КОСМОС -->
+<section class="live-section" id="live">
+    <div class="container">
+        <h2 class="section-title reveal">📡 Спутники в реальном времени</h2>
+        <p class="section-subtitle reveal">Данные получены прямо из космоса</p>
+
+        <div class="live-grid">
+            <div class="live-card reveal">
+                <div class="live-header">
+                    <h3>🛰️ МКС (ISS)</h3>
+                    <span class="live-badge">LIVE ●</span>
+                </div>
+                <div class="live-data">
+                    <div class="data-row">
+                        <span class="data-label">📍 Координаты:</span>
+                        <span class="data-value" id="iss-coords">Загрузка...</span>
+                    </div>
+                    <div class="data-row">
+                        <span class="data-label">📏 Высота:</span>
+                        <span class="data-value" id="iss-altitude">~408 км</span>
+                    </div>
+                    <div class="data-row">
+                        <span class="data-label">⚡ Скорость:</span>
+                        <span class="data-value" id="iss-velocity">27 600 км/ч</span>
+                    </div>
+                    <div class="data-row">
+                        <span class="data-label">👨‍🚀 Экипаж:</span>
+                        <span class="data-value">7 человек</span>
+                    </div>
+                    <div class="data-row">
+                        <span class="data-label">🔄 Обновление:</span>
+                        <span class="data-value">каждые 5 сек</span>
+                    </div>
+                </div>
+                <p class="live-source">Источник: wheretheiss.at</p>
+            </div>
+
+            <div class="live-card reveal">
+                <div class="live-header">
+                    <h3>🌍 Активные спутники</h3>
+                </div>
+                <div class="live-data">
+                    <div class="data-row">
+                        <span class="data-label">Всего на орбите:</span>
+                        <span class="data-value counter" data-target="10500">0</span>
+                    </div>
+                    <div class="data-row">
+                        <span class="data-label">🛰️ Starlink:</span>
+                        <span class="data-value counter" data-target="5400">0</span>
+                    </div>
+                    <div class="data-row">
+                        <span class="data-label">🇷🇺 Россия:</span>
+                        <span class="data-value counter" data-target="220">0</span>
+                    </div>
+                    <div class="data-row">
+                        <span class="data-label">🇺🇸 США:</span>
+                        <span class="data-value counter" data-target="4800">0</span>
+                    </div>
+                    <div class="data-row">
+                        <span class="data-label">🇨🇳 Китай:</span>
+                        <span class="data-value counter" data-target="950">0</span>
+                    </div>
+                </div>
+                <p class="live-source">Источник: CelesTrak</p>
+            </div>
+        </div>
+
+        <div class="map-container reveal">
+            <h3>🗺️ Карта пролётов в реальном времени</h3>
+            <div id="iss-map"></div>
+            <p class="map-info">Следующий пролёт МКС над Москвой (выше 10° над горизонтом): <strong id="next-pass">расчёт...</strong></p>
+            <p class="live-source" id="next-pass-details"></p>
+        </div>
+    </div>
+</section>
+
+<!-- ВОЗМОЖНОСТИ -->
+<section class="features" id="features">
+    <div class="container">
+        <h2 class="section-title reveal">🚀 Что умеет конструктор</h2>
+        <div class="features-grid">
+            <div class="feature-card reveal">
+                <div class="feature-icon">📦</div>
+                <h3>13 модулей</h3>
+                <p>Сборка drag & drop из реальных компонентов спутника</p>
+            </div>
+            <div class="feature-card reveal">
+                <div class="feature-icon">🎨</div>
+                <h3>3D модель</h3>
+                <p>Визуализация спутника в Three.js с вращением</p>
+            </div>
+            <div class="feature-card reveal">
+                <div class="feature-icon">🧮</div>
+                <h3>Физика орбит</h3>
+                <p>Законы Кеплера, уравнение Циолковского</p>
+            </div>
+            <div class="feature-card reveal">
+                <div class="feature-icon">🛰️</div>
+                <h3>3 орбиты</h3>
+                <p>LEO, MEO, GEO — реальные параметры</p>
+            </div>
+            <div class="feature-card reveal">
+                <div class="feature-icon">⚡</div>
+                <h3>Энергобаланс</h3>
+                <p>Автоматический расчёт мощности</p>
+            </div>
+            <div class="feature-card reveal">
+                <div class="feature-icon">🔬</div>
+                <h3>Научные данные</h3>
+                <p>Реальная телеметрия ISS и NASA API</p>
+            </div>
+        </div>
+    </div>
+</section>
+<section class="orbit-calculator reveal" id="calculator">
+    <div class="container">
+        <h2 class="section-title">🧮 Калькулятор орбитальной механики</h2>
+        <p class="section-subtitle">Измените высоту орбиты и посмотрите, как изменится скорость спутника</p>
+
+        <div class="calc-card">
+            <div class="calc-input">
+                <label>Высота орбиты: <span id="alt-value">400</span> км</label>
+                <input type="range" id="alt-slider" min="200" max="35786" value="400">
+            </div>
+            <div class="calc-results">
+                <div class="calc-item">
+                    <span>Первая космическая скорость:</span>
+                    <strong id="v1-speed">7.67</strong> км/с
+                </div>
+                <div class="calc-item">
+                    <span>Период обращения:</span>
+                    <strong id="orbit-period">92.4</strong> мин
+                </div>
+                <div class="calc-item">
+                    <span>Тип орбиты:</span>
+                    <strong id="orbit-type" style="color: #00ff88;">LEO (НОО)</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ОБРАЗОВАНИЕ -->
+<section class="education" id="education">
+    <div class="container">
+        <h2 class="section-title reveal">📚 Образовательная ценность</h2>
+        <p class="section-subtitle reveal">Связь с ФГОС по физике и астрономии (7-11 класс)</p>
+
+        <div class="edu-content">
+            <div class="edu-card reveal">
+                <h3>📖 Чему научится школьник:</h3>
+                <ul>
+                    <li>✅ Законы Кеплера и орбитальная механика</li>
+                    <li>✅ Уравнение Циолковского</li>
+                    <li>✅ Энергетический баланс КА</li>
+                    <li>✅ Подсистемы спутника (EPS, COM, AOCS, TCS)</li>
+                    <li>✅ Первая космическая скорость: v = √(gR)</li>
+                    <li>✅ Link budget (уравнение связи)</li>
+                </ul>
+            </div>
+
+            <div class="edu-cards-row">
+                <div class="edu-card-small reveal">
+                    <h3>👨‍🏫 Учителям</h3>
+                    <p>Готовый материал для уроков физики и астрономии</p>
+                </div>
+                <div class="edu-card-small reveal">
+                    <h3>🎯 Профориентация</h3>
+                    <p>Инженер-конструктор, баллистик, связист, системный инженер</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- CTA -->
+<section class="cta-section">
+    <div class="container">
+        <h2 class="cta-title reveal">🚀 Готов собрать свой спутник?</h2>
+        <p class="cta-subtitle reveal">Присоединяйся к школьникам, которые уже изучают космос</p>
+        <a href="index.html" class="btn-primary btn-large reveal">🚀 Начать миссию</a>
+        <p class="cta-footer reveal">🏆 Проект для Всероссийского конкурса 2026</p>
+    </div>
+</section>
+
+<!-- ФУТЕР -->
+<footer class="footer">
+    <div class="container">
+        <div class="footer-content">
+            <div class="footer-logo">
+                <span>🛰️</span>
+                <span>ORBIT LOGIC</span>
+            </div>
+            <div class="footer-links">
+                <a href="#about">О проекте</a>
+                <a href="#live">Реальный космос</a>
+                <a href="#features">Возможности</a>
+                <a href="#education">Образование</a>
+            </div>
+            <p class="footer-copy">© 2026 Orbit Logic. Всероссийский конкурс проектов.</p>
+        </div>
+    </div>
+</footer>
+
+<script src="iss-pass.js"></script>
+<script src="start.js"></script>
+<!-- АНИМАЦИЯ ЗАПУСКА -->
+<div class="launch-overlay" id="launchOverlay">
+    <div class="launch-text" id="launchText">3</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,374 @@
+// === НАВИГАЦИЯ ===
+const navbar = document.getElementById('navbar');
+const burger = document.getElementById('burger');
+const navLinks = document.querySelector('.nav-links');
+
+// Скролл навигации
+window.addEventListener('scroll', () => {
+    if (window.scrollY > 50) {
+        navbar.classList.add('scrolled');
+    } else {
+        navbar.classList.remove('scrolled');
+    }
+});
+
+// Мобильное меню
+burger.addEventListener('click', () => {
+    navLinks.style.display = navLinks.style.display === 'flex' ? 'none' : 'flex';
+});
+
+// === ПАРАЛЛАКС ЭФФЕКТ ===
+const hero = document.querySelector('.hero');
+const earthContainer = document.querySelector('.earth-container');
+const stars = document.querySelector('.stars');
+
+if (hero && earthContainer && stars) {
+    hero.addEventListener('mousemove', (e) => {
+        const xAxis = (window.innerWidth / 2 - e.pageX) / 50;
+        const yAxis = (window.innerHeight / 2 - e.pageY) / 50;
+
+        earthContainer.style.transform = `rotateY(${xAxis}deg) rotateX(${yAxis}deg) scale(1.05)`;
+        stars.style.transform = `translateX(${xAxis * 2}px) translateY(${yAxis * 2}px)`;
+    });
+
+    hero.addEventListener('mouseleave', () => {
+        earthContainer.style.transform = '';
+        stars.style.transform = '';
+    });
+}
+
+// === ЭФФЕКТ СВЕЧЕНИЯ КАРТОЧЕК ===
+document.querySelectorAll('.feature-card, .live-card').forEach(card => {
+    card.addEventListener('mousemove', (e) => {
+        const rect = card.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        card.style.setProperty('--mouse-x', `${x}px`);
+        card.style.setProperty('--mouse-y', `${y}px`);
+    });
+});
+
+// === АНИМАЦИИ ПОЯВЛЕНИЯ ===
+const reveals = document.querySelectorAll('.reveal');
+const revealOnScroll = () => {
+    reveals.forEach(element => {
+        const elementTop = element.getBoundingClientRect().top;
+        const elementVisible = 150;
+        if (elementTop < window.innerHeight - elementVisible) {
+            element.classList.add('active');
+        }
+    });
+};
+
+window.addEventListener('scroll', revealOnScroll);
+revealOnScroll();
+
+// === СЧЁТЧИКИ ===
+const counters = document.querySelectorAll('.counter');
+const animateCounter = (counter) => {
+    const target = +counter.getAttribute('data-target');
+    const duration = 2000;
+    const startTime = performance.now();
+
+    const updateCounter = (currentTime) => {
+        const elapsed = currentTime - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const easeOut = 1 - Math.pow(1 - progress, 3);
+        const current = Math.floor(target * easeOut);
+        counter.textContent = current.toLocaleString('ru-RU');
+
+        if (progress < 1) {
+            requestAnimationFrame(updateCounter);
+        } else {
+            counter.textContent = target.toLocaleString('ru-RU');
+        }
+    };
+
+    requestAnimationFrame(updateCounter);
+};
+
+window.addEventListener('load', () => {
+    setTimeout(() => {
+        counters.forEach(counter => animateCounter(counter));
+    }, 500);
+});
+
+const counterObserver = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+        if (entry.isIntersecting) {
+            animateCounter(entry.target);
+            counterObserver.unobserve(entry.target);
+        }
+    });
+}, {threshold: 0.5});
+
+counters.forEach(counter => counterObserver.observe(counter));
+
+// === КАЛЬКУЛЯТОР ОРБИТ ===
+const slider = document.getElementById('alt-slider');
+const altValue = document.getElementById('alt-value');
+const v1Speed = document.getElementById('v1-speed');
+const orbitPeriod = document.getElementById('orbit-period');
+const orbitType = document.getElementById('orbit-type');
+
+if (slider) {
+    const R = 6371;
+    const GM = 398600.4418;
+
+    slider.addEventListener('input', (e) => {
+        const h = parseInt(e.target.value);
+        altValue.textContent = h.toLocaleString('ru-RU');
+
+        const r = R + h;
+        const v = Math.sqrt(GM / r);
+        const T = (2 * Math.PI * Math.sqrt(Math.pow(r, 3) / GM)) / 60;
+
+        v1Speed.textContent = v.toFixed(2);
+        orbitPeriod.textContent = T.toFixed(1);
+
+        if (h < 2000) {
+            orbitType.textContent = 'LEO (НОО)';
+            orbitType.style.color = '#00f0ff';
+        } else if (h < 35000) {
+            orbitType.textContent = 'MEO (Средняя)';
+            orbitType.style.color = '#ffaa00';
+        } else {
+            orbitType.textContent = 'GEO (Геостационарная)';
+            orbitType.style.color = '#ff0055';
+        }
+    });
+}
+
+// === TELEMETRY ISS ===
+let issMap;
+let issMarker;
+let issTrack = [];
+
+function initMap() {
+    const mapEl = document.getElementById('iss-map');
+    if (!mapEl) return;
+    // Leaflet грузится из интернета (unpkg). Если его нет — честно пишем об этом, а не роняем страницу
+    if (typeof L === 'undefined') {
+        const note = document.createElement('p');
+        note.className = 'map-info';
+        note.style.padding = '40px 20px';
+        note.textContent = '🗺️ Карта недоступна: не загрузилась библиотека карт (нужен интернет). Координаты МКС выше обновляются.';
+        mapEl.appendChild(note);
+        return;
+    }
+
+    issMap = L.map('iss-map', {
+        center: [0, 0],
+        zoom: 2,
+        zoomControl: true,
+        minZoom: 2,
+        maxZoom: 18
+    });
+
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles © Esri',
+        maxZoom: 18
+    }).addTo(issMap);
+
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+        attribution: '',
+        maxZoom: 18,
+        opacity: 0.7
+    }).addTo(issMap);
+
+    const issIcon = L.divIcon({
+        html: '<div style="font-size:28px;filter:drop-shadow(0 0 15px #00f0ff);animation:issPulse 2s infinite;">🛰️</div>',
+        className: 'iss-icon-custom',
+        iconSize: [35, 35],
+        iconAnchor: [17, 17]
+    });
+
+    issMarker = L.marker([0, 0], {icon: issIcon}).addTo(issMap);
+    trackLine = L.polyline([], {
+        color: '#00f0ff',
+        weight: 2,
+        opacity: 0.7,
+        dashArray: '5, 10'
+    }).addTo(issMap);
+
+    issCircle = L.circle([0, 0], {
+        color: '#00f0ff',
+        fillColor: '#00f0ff',
+        fillOpacity: 0.1,
+        radius: 2000000,
+        weight: 1
+    }).addTo(issMap);
+}
+
+async function fetchISSPosition() {
+    try {
+        const response = await fetch('https://api.wheretheiss.at/v1/satellites/25544');
+        if (!response.ok) throw new Error('API error');
+        const data = await response.json();
+        const lat = parseFloat(data.latitude);
+        const lon = parseFloat(data.longitude);
+        const altitude = parseFloat(data.altitude).toFixed(0);
+        const velocity = parseFloat(data.velocity).toFixed(0);
+
+        const coordsEl = document.getElementById('iss-coords');
+        if (coordsEl) coordsEl.textContent = `${lat.toFixed(4)}°, ${lon.toFixed(4)}°`;
+
+        const altEl = document.getElementById('iss-altitude');
+        const velEl = document.getElementById('iss-velocity');
+        if (altEl) altEl.textContent = `${altitude} км`;
+        if (velEl) velEl.textContent = `${velocity} км/ч`;
+
+        if (issMarker && issMap && issCircle) {
+            issMarker.setLatLng([lat, lon]);
+            issCircle.setLatLng([lat, lon]);
+            issTrack.push([lat, lon]);
+            if (issTrack.length > 100) issTrack.shift();
+            trackLine.setLatLngs(issTrack);
+        }
+    } catch (error) {
+        console.warn('ISS API недоступен:', error);
+    }
+}
+
+// Следующий пролёт МКС над Москвой считает iss-pass.js (TLE + модель SGP4)
+window.addEventListener('load', () => {
+    initMap();
+    fetchISSPosition();
+    IssPass.start();
+    setInterval(fetchISSPosition, 5000);
+});
+
+// === ПЛАВНЫЙ СКРОЛЛ ===
+document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+    anchor.addEventListener('click', function (e) {
+        e.preventDefault();
+        const target = document.querySelector(this.getAttribute('href'));
+        if (target) {
+            target.scrollIntoView({behavior: 'smooth', block: 'start'});
+        }
+    });
+});
+
+// === АНИМАЦИЯ ЗАПУСКА ===
+document.querySelectorAll('a[href="index.html"]').forEach(link => {
+    link.addEventListener('click', function(e) {
+        e.preventDefault();
+        const overlay = document.getElementById('launchOverlay');
+        const text = document.getElementById('launchText');
+        const url = this.href;
+
+        overlay.classList.add('active');
+        let count = 3;
+        text.textContent = count;
+
+        const interval = setInterval(() => {
+            count--;
+            if (count > 0) {
+                text.textContent = count;
+            } else {
+                text.textContent = 'ЗАПУСК!';
+                text.style.color = '#00ff88';
+                clearInterval(interval);
+                setTimeout(() => {
+                    window.location.href = url;
+                }, 800);
+            }
+        }, 1000);
+    });
+});
+
+// === КАРУСЕЛЬ СПУТНИКОВ ===
+const carouselTrack = document.getElementById('carouselTrack');
+const cards = document.querySelectorAll('.satellite-card');
+const indicators = document.querySelectorAll('.indicator');
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
+let currentIndex = 0;
+let autoPlayInterval;
+
+function showCard(index) {
+    cards.forEach(card => card.classList.remove('active', 'prev'));
+    indicators.forEach(ind => ind.classList.remove('active'));
+
+    cards[index].classList.add('active');
+    indicators[index].classList.add('active');
+
+    const prevIndex = (index - 1 + cards.length) % cards.length;
+    cards[prevIndex].classList.add('prev');
+}
+
+function nextCard() {
+    currentIndex = (currentIndex + 1) % cards.length;
+    showCard(currentIndex);
+}
+
+function prevCard() {
+    currentIndex = (currentIndex - 1 + cards.length) % cards.length;
+    showCard(currentIndex);
+}
+
+// Карусели может не быть на странице — тогда кнопок нет, и вешать обработчики не на что
+if (nextBtn && prevBtn) {
+    nextBtn.addEventListener('click', () => {
+        nextCard();
+        resetAutoPlay();
+    });
+
+    prevBtn.addEventListener('click', () => {
+        prevCard();
+        resetAutoPlay();
+    });
+}
+
+indicators.forEach((indicator, index) => {
+    indicator.addEventListener('click', () => {
+        currentIndex = index;
+        showCard(currentIndex);
+        resetAutoPlay();
+    });
+});
+
+function startAutoPlay() {
+    autoPlayInterval = setInterval(nextCard, 5000);
+}
+
+function resetAutoPlay() {
+    clearInterval(autoPlayInterval);
+    startAutoPlay();
+}
+
+if (cards.length > 0) {
+    showCard(0);
+    startAutoPlay();
+}
+
+if (carouselTrack) {
+    carouselTrack.addEventListener('mouseenter', () => clearInterval(autoPlayInterval));
+    carouselTrack.addEventListener('mouseleave', () => startAutoPlay());
+}
+
+let touchStartX = 0;
+let touchEndX = 0;
+
+if (carouselTrack) {
+    carouselTrack.addEventListener('touchstart', (e) => {
+        touchStartX = e.changedTouches[0].screenX;
+    });
+
+    carouselTrack.addEventListener('touchend', (e) => {
+        touchEndX = e.changedTouches[0].screenX;
+        handleSwipe();
+    });
+}
+
+function handleSwipe() {
+    const diff = touchStartX - touchEndX;
+    if (Math.abs(diff) > 50) {
+        if (diff > 0) {
+            nextCard();
+        } else {
+            prevCard();
+        }
+        resetAutoPlay();
+    }
+}

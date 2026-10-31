@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220">
+<defs>
+ <radialGradient id="olMetal" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#f4f8ff"/><stop offset=".45" stop-color="#9fb0c8"/><stop offset="1" stop-color="#2b3448"/></radialGradient>
+ <linearGradient id="olSteel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfe7f2"/><stop offset=".5" stop-color="#8f9db3"/><stop offset="1" stop-color="#3a4458"/></linearGradient>
+ <linearGradient id="olCell" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b3a78"/><stop offset="1" stop-color="#0c1f48"/></linearGradient>
+ <pattern id="olCells" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="url(#olCell)"/><path d="M0 0H8V8" fill="none" stroke="#4d7bd6" stroke-width=".6"/></pattern>
+</defs>
+      <line x1="160" y1="70" x2="160" y2="20" stroke="#c9d6e8" stroke-width="2"/>
+      <path d="M88 82 L232 82 L232 140 L88 140 Z" fill="url(#olCells)"/>
+      <line x1="88" y1="82" x2="88" y2="140" stroke="#0a1430" stroke-width="1.4"/><line x1="106" y1="82" x2="106" y2="140" stroke="#0a1430" stroke-width="1.4"/><line x1="124" y1="82" x2="124" y2="140" stroke="#0a1430" stroke-width="1.4"/><line x1="142" y1="82" x2="142" y2="140" stroke="#0a1430" stroke-width="1.4"/><line x1="160" y1="82" x2="160" y2="140" stroke="#0a1430" stroke-width="1.4"/><line x1="178" y1="82" x2="178" y2="140" stroke="#0a1430" stroke-width="1.4"/><line x1="196" y1="82" x2="196" y2="140" stroke="#0a1430" stroke-width="1.4"/><line x1="214" y1="82" x2="214" y2="140" stroke="#0a1430" stroke-width="1.4"/><line x1="232" y1="82" x2="232" y2="140" stroke="#0a1430" stroke-width="1.4"/>
+      <ellipse cx="160" cy="140" rx="72" ry="16" fill="#26304a"/>
+      <ellipse cx="160" cy="82" rx="72" ry="16" fill="url(#olCells)" stroke="#6d8fd4" stroke-width=".8"/>
+      <g stroke="#c9d6e8" stroke-width="1.6" stroke-linecap="round" fill="none"><line x1="124" y1="152" x2="96" y2="198"/><line x1="196" y1="152" x2="224" y2="198"/>
+      <line x1="146" y1="156" x2="138" y2="204"/><line x1="174" y1="156" x2="182" y2="204"/></g>
+      <circle cx="146" cy="142" r="5" fill="#0b0d17" stroke="#9fb0c8"/><circle cx="174" cy="142" r="5" fill="#0b0d17" stroke="#9fb0c8"/>
+</svg>

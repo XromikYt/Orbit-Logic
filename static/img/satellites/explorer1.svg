@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220">
+<defs>
+ <radialGradient id="olMetal" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#f4f8ff"/><stop offset=".45" stop-color="#9fb0c8"/><stop offset="1" stop-color="#2b3448"/></radialGradient>
+ <linearGradient id="olSteel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfe7f2"/><stop offset=".5" stop-color="#8f9db3"/><stop offset="1" stop-color="#3a4458"/></linearGradient>
+ <linearGradient id="olCell" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b3a78"/><stop offset="1" stop-color="#0c1f48"/></linearGradient>
+ <pattern id="olCells" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="url(#olCell)"/><path d="M0 0H8V8" fill="none" stroke="#4d7bd6" stroke-width=".6"/></pattern>
+</defs>
+      <g transform="rotate(-18 160 110)">
+        <rect x="56" y="96" width="190" height="28" rx="3" fill="url(#olSteel)"/>
+        <path d="M246 96 L292 110 L246 124 Z" fill="url(#olSteel)"/>
+        <rect x="70" y="96" width="8" height="28" fill="#f2f5fa" opacity=".9"/><rect x="98" y="96" width="8" height="28" fill="#f2f5fa" opacity=".9"/><rect x="126" y="96" width="8" height="28" fill="#f2f5fa" opacity=".9"/><rect x="154" y="96" width="8" height="28" fill="#f2f5fa" opacity=".9"/><rect x="182" y="96" width="8" height="28" fill="#f2f5fa" opacity=".9"/><rect x="210" y="96" width="8" height="28" fill="#f2f5fa" opacity=".9"/>
+        <rect x="40" y="99" width="16" height="22" fill="#59657c"/>
+        <g stroke="#c9d6e8" stroke-width="1.5" stroke-linecap="round" fill="none"><line x1="130" y1="96" x2="112" y2="44"/><line x1="138" y1="96" x2="156" y2="44"/>
+        <line x1="130" y1="124" x2="112" y2="176"/><line x1="138" y1="124" x2="156" y2="176"/></g>
+      </g>
+</svg>

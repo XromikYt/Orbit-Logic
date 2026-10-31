@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220">
+<defs>
+ <radialGradient id="olMetal" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#f4f8ff"/><stop offset=".45" stop-color="#9fb0c8"/><stop offset="1" stop-color="#2b3448"/></radialGradient>
+ <linearGradient id="olSteel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfe7f2"/><stop offset=".5" stop-color="#8f9db3"/><stop offset="1" stop-color="#3a4458"/></linearGradient>
+ <linearGradient id="olCell" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b3a78"/><stop offset="1" stop-color="#0c1f48"/></linearGradient>
+ <pattern id="olCells" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="url(#olCell)"/><path d="M0 0H8V8" fill="none" stroke="#4d7bd6" stroke-width=".6"/></pattern>
+</defs>
+      <line x1="150" y1="118" x2="292" y2="168" stroke="#c9d6e8" stroke-width="2" stroke-linecap="round" fill="none"/><line x1="150" y1="118" x2="300" y2="140" stroke="#c9d6e8" stroke-width="2" stroke-linecap="round" fill="none"/>
+      <line x1="150" y1="118" x2="270" y2="196" stroke="#c9d6e8" stroke-width="2" stroke-linecap="round" fill="none"/><line x1="150" y1="118" x2="285" y2="188" stroke="#c9d6e8" stroke-width="2" stroke-linecap="round" fill="none"/>
+      <circle cx="140" cy="110" r="52" fill="url(#olMetal)"/>
+      <ellipse cx="140" cy="110" rx="52" ry="12" fill="none" stroke="#5b6880" stroke-width="1.2" opacity=".8"/>
+      <ellipse cx="122" cy="88" rx="16" ry="9" fill="#fff" opacity=".35"/>
+</svg>
