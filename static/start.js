@@ -143,6 +143,62 @@ if (slider) {
 let issMap;
 let issMarker;
 let issTrack = [];
+let trackLine;          // линия пройденного пути МКС
+let issCircle;          // круг вокруг МКС
+
+// Подложки карты по порядку. Esri (спутниковые снимки) из России сейчас не отдаёт тайлы,
+// поэтому, если они не грузятся, переключаемся на OpenStreetMap и запоминаем выбор.
+const BASEMAPS = [
+    {
+        id: 'esri',
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        labels: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+        attribution: 'Tiles © Esri'
+    },
+    {
+        id: 'osm',
+        url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        attribution: '© <a href="https://www.openstreetmap.org/copyright">участники OpenStreetMap</a>',
+        maxZoom: 19,
+        dark: true          // светлую карту затемняем под стиль сайта
+    }
+];
+const BASEMAP_KEY = 'orbitlogic.basemap';
+const BASEMAP_FAIL_LIMIT = 3;   // столько ошибок подряд без единого тайла — подложка недоступна
+
+function addBaseMap(map, index) {
+    if (index === undefined) {               // первый вызов: начинаем с той, что сработала в прошлый раз
+        let saved = null;
+        try { saved = localStorage.getItem(BASEMAP_KEY); } catch (_) { /* приватный режим */ }
+        index = Math.max(0, BASEMAPS.findIndex(b => b.id === saved));
+    }
+    const base = BASEMAPS[index];
+    if (!base) {
+        console.warn('Карта: ни одна подложка не загрузилась — показываем только МКС и её трек');
+        return;
+    }
+    const layers = [L.tileLayer(base.url, {attribution: base.attribution, maxZoom: base.maxZoom || 18})];
+    if (base.labels) layers.push(L.tileLayer(base.labels, {maxZoom: 18, opacity: 0.7}));
+
+    let loaded = 0, failed = 0, switched = false;
+    layers[0].on('tileload', () => {
+        loaded++;
+        try { localStorage.setItem(BASEMAP_KEY, base.id); } catch (_) { /* приватный режим */ }
+    });
+    layers[0].on('tileerror', () => {
+        failed++;
+        if (switched || loaded > 0 || failed < BASEMAP_FAIL_LIMIT) return;
+        switched = true;
+        layers.forEach(layer => map.removeLayer(layer));
+        console.warn(`Карта: подложка ${base.id} недоступна, переключаюсь на следующую`);
+        addBaseMap(map, index + 1);
+    });
+    layers.forEach(layer => layer.addTo(map));
+    if (base.dark) {
+        const pane = layers[0].getContainer();
+        if (pane) pane.style.filter = 'invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9)';
+    }
+}
 
 function initMap() {
     const mapEl = document.getElementById('iss-map');
@@ -165,16 +221,7 @@ function initMap() {
         maxZoom: 18
     });
 
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-        attribution: 'Tiles © Esri',
-        maxZoom: 18
-    }).addTo(issMap);
-
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
-        attribution: '',
-        maxZoom: 18,
-        opacity: 0.7
-    }).addTo(issMap);
+    addBaseMap(issMap);
 
     const issIcon = L.divIcon({
         html: '<div style="font-size:28px;filter:drop-shadow(0 0 15px #00f0ff);animation:issPulse 2s infinite;">🛰️</div>',
