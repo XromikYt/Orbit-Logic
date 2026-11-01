@@ -164,6 +164,10 @@ const BASEMAPS = [
     }
 ];
 const BASEMAP_KEY = 'orbitlogic.basemap';
+// Как перекрасить светлую OpenStreetMap под тёмный сайт:
+//   invert + hue-rotate — тёмная карта с прежними оттенками; brightness — яркость (1 = как есть);
+//   contrast — контраст; saturate — насыщенность цветов. Подбирать удобно прямо в браузере (F12).
+const MAP_DARK_FILTER = 'invert(1) hue-rotate(180deg) brightness(1.35) contrast(1.1) saturate(1.6)';
 const BASEMAP_FAIL_LIMIT = 3;   // столько ошибок подряд без единого тайла — подложка недоступна
 
 function addBaseMap(map, index) {
@@ -196,7 +200,7 @@ function addBaseMap(map, index) {
     layers.forEach(layer => layer.addTo(map));
     if (base.dark) {
         const pane = layers[0].getContainer();
-        if (pane) pane.style.filter = 'invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9)';
+        if (pane) pane.style.filter = MAP_DARK_FILTER;
     }
 }
 
@@ -221,6 +225,8 @@ function initMap() {
         maxZoom: 18
     });
 
+    // Подпись библиотеки без флажка: оставляем только ссылку на Leaflet
+    issMap.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
     addBaseMap(issMap);
 
     const issIcon = L.divIcon({
