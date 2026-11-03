@@ -51,11 +51,11 @@
                     <h2>CUBESAT</h2>
                     <h3>Кубический нано-спутник</h3>
                     <div class="type-stats">
-                        <div class="type-stat"><span class="stat-icon">️</span> Макс. масса: 12 кг</div>
+                        <div class="type-stat"><span class="stat-icon">️</span> Макс. масса: 6 кг</div>
                         <div class="type-stat"><span class="stat-icon">📦</span> 14 уникальных модулей</div>
                         <div class="type-stat"><span class="stat-icon">🎯</span> IoT, образование, эксперименты</div>
                     </div>
-                    <p class="type-desc">Компактный куб 10x10x10 см. Идеален для студенческих проектов и легких научных нагрузок.</p>
+                    <p class="type-desc">Компактный формат 3U: 10×10×30 см и до 6 кг. Идеален для студенческих проектов и легких научных нагрузок.</p>
                     <button class="select-type-btn">Выбрать</button>
                 </div>
             </div>
@@ -69,7 +69,7 @@
                     <h2>КЛАССИКА</h2>
                     <h3>Цилиндрический спутник</h3>
                     <div class="type-stats">
-                        <div class="type-stat"><span class="stat-icon">️</span> Макс. масса: 500 кг</div>
+                        <div class="type-stat"><span class="stat-icon">️</span> Макс. масса: 150 кг</div>
                         <div class="type-stat"><span class="stat-icon">📦</span> 14 уникальных модулей</div>
                         <div class="type-stat"><span class="stat-icon">🎯</span> Связь, наблюдение Земли</div>
                     </div>
@@ -87,7 +87,7 @@
                     <h2>РЕТРО</h2>
                     <h3>Сферический научный</h3>
                     <div class="type-stats">
-                        <div class="type-stat"><span class="stat-icon">⚖️</span> Макс. масса: 100 кг</div>
+                        <div class="type-stat"><span class="stat-icon">⚖️</span> Макс. масса: 85 кг</div>
                         <div class="type-stat"><span class="stat-icon">📦</span> 14 уникальных модулей</div>
                         <div class="type-stat"><span class="stat-icon">🎯</span> Фундаментальная наука</div>
                     </div>
@@ -123,11 +123,11 @@
                 </select>
             </div>
 
-            <!-- Масса: сухая + топливо против лимита типа; риска — минимальная масса для орбиты -->
+            <!-- Масса: сухая + топливо против лимита типа -->
             <section class="tele-card" id="teleMass">
                 <div class="tele-head"><span>⚖️ Масса</span><span class="tele-note" id="massLimit"></span></div>
                 <div class="tele-value" id="totalMass">0 кг</div>
-                <div class="tele-bar" title="Шкала до лимита массы типа; риска — минимум для выбранной орбиты"><i id="massBar"></i><b id="massMinMark"></b></div>
+                <div class="tele-bar" title="Шкала до лимита массы типа"><i id="massBar"></i></div>
                 <div class="tele-sub" id="fuelMass">—</div>
             </section>
 
@@ -180,10 +180,9 @@
                         <div class="orbit-stat"><span class="stat-icon">📏</span> Высота: 200–2 000 км</div>
                         <div class="orbit-stat"><span class="stat-icon">️</span> Период: ~90 мин</div>
                         <div class="orbit-stat"><span class="stat-icon">📡</span> Низкая задержка связи</div>
-                        <div class="orbit-stat"><span class="stat-icon">⚖️</span> Мин. масса: 10 кг</div>
                     </div>
                     <p class="orbit-desc">Идеально для наблюдения Земли, МКС, спутников связи Starlink.</p>
-                    <div class="orbit-requirements">Требования: Солнечная панель, Антенна связи</div>
+                    <div class="orbit-requirements">Требования: солнечная панель, антенна, прибор, аккумулятор</div>
                 </div>
             </div>
             <div class="orbit-card" onclick="selectOrbit('MEO', this)">
@@ -195,10 +194,9 @@
                         <div class="orbit-stat"><span class="stat-icon">📏</span> Высота: 2 000–35 786 км</div>
                         <div class="orbit-stat"><span class="stat-icon">⏱️</span> Период: 2–24 часа</div>
                         <div class="orbit-stat"><span class="stat-icon"></span> GPS / ГЛОНАСС навигация</div>
-                        <div class="orbit-stat"><span class="stat-icon">⚖️</span> Мин. масса: 30 кг</div>
                     </div>
                     <p class="orbit-desc">Орбита навигационных спутников GPS и ГЛОНАСС.</p>
-                    <div class="orbit-requirements">Требования: GPS-приёмник, Двигатель, Аккумулятор</div>
+                    <div class="orbit-requirements">Требования: солнечная панель, антенна, двигатель, аккумулятор, прибор</div>
                 </div>
             </div>
             <div class="orbit-card" onclick="selectOrbit('GEO', this)">
@@ -210,10 +208,9 @@
                         <div class="orbit-stat"><span class="stat-icon">📏</span> Высота: 35 786 км</div>
                         <div class="orbit-stat"><span class="stat-icon">⏱️</span> Период: 24 часа (синхронно)</div>
                         <div class="orbit-stat"><span class="stat-icon">📡</span> Постоянное покрытие региона</div>
-                        <div class="orbit-stat"><span class="stat-icon">️</span> Мин. масса: 50 кг</div>
                     </div>
                     <p class="orbit-desc">Спутник «висит» над одной точкой Земли. ТВ-вещание, метеорология.</p>
-                    <div class="orbit-requirements">Требования: Мощная антенна, Двигатель, S-band, Термоизоляция</div>
+                    <div class="orbit-requirements">Требования: солнечная панель, антенна, двигатель, S-band приёмопередатчик, терморегуляция, система ориентации, прибор, аккумулятор</div>
                 </div>
             </div>
         </div>

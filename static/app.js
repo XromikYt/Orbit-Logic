@@ -67,10 +67,9 @@ function applyCatalog(c) {
         }
     }
     orbitPresets = c.orbits;
-    typeLimits = {}; minMassByType = {}; busPower = {}; ALLOWED_ORBITS = {};
+    typeLimits = {}; busPower = {}; ALLOWED_ORBITS = {};
     for (const [t, v] of Object.entries(c.types)) {
         typeLimits[t] = v.max_mass;
-        minMassByType[t] = v.min_mass;
         busPower[t] = v.bus_power;
         ALLOWED_ORBITS[t] = v.orbits;
     }
@@ -363,8 +362,13 @@ function openModuleInfo(id) {
     const tags = [];
     const allowed = ALLOWED_ORBITS[currentSatelliteType] || [];
     const req = (CATALOG && CATALOG.orbit_requirements) || {};
-    const needFor = allowed.filter(o => Object.values(req[o] || {}).some(ids => ids.includes(id)));
+    // Обязателен, только если требование орбиты нельзя закрыть другим модулем этого типа
+    const reqFor = pick => allowed.filter(o => Object.values(req[o] || {}).some(ids =>
+        ids.includes(id) && pick(ids.filter(x => x in modulesDB).length)));
+    const needFor = reqFor(n => n === 1);
+    const helpsFor = reqFor(n => n > 1).filter(o => !needFor.includes(o));
     if (needFor.length) tags.push(['need', `Обязателен для орбит: ${needFor.join(', ')}`]);
+    if (helpsFor.length) tags.push(['need', `Закрывает требование орбит: ${helpsFor.join(', ')}`]);
     (m.requires || []).forEach(r => tags.push(['warn', `Работает только вместе с: ${(CATALOG.roles || {})[r] || r}`]));
     document.getElementById('mdTags').replaceChildren(...tags.map(([cls, text]) => {
         const s = document.createElement('span');
@@ -916,7 +920,6 @@ const BATTERY_DOD = 0.8;       // допустимая глубина разря
 // Орбиты, лимиты масс и потребление платформы приходят из modules.json (applyCatalog)
 let orbitPresets = {};
 let typeLimits = {};
-let minMassByType = {};
 let busPower = {};
 
 // Доля витка в тени Земли для круговой орбиты (худший случай: Солнце в плоскости орбиты).
@@ -986,9 +989,6 @@ function preflightChecks(type, ids, orbitKey, t) {
             `Батарее не хватает ${fmt(t.needCap - t.capacity)} Вт·ч на тень`});
     checks.push({ok: !t.overLimit, text: !t.overLimit ? 'Масса в пределах лимита' :
             `Перегруз: ${fmt(t.wetMass)} из ${t.limit} кг (с топливом)`});
-    const minMass = (minMassByType[type] || {})[orbitKey] || 0;
-    checks.push({ok: t.dryMass >= minMass, text: t.dryMass >= minMass ? `Масса не меньше ${minMass} кг` :
-            `Нужно ещё ${fmt(minMass - t.dryMass)} кг до минимума ${minMass} кг`});
     // Обязательные модули орбиты
     const req = (CATALOG.orbit_requirements || {})[orbitKey] || {};
     const labels = CATALOG.requirement_labels || {};
@@ -1027,15 +1027,12 @@ function updateTelemetry() {
     const empty = t.count === 0;
 
     // Масса
-    const minMass = (minMassByType[currentSatelliteType] || {})[orbitKey] || 0;
     setText('totalMass', `${fmt(t.wetMass)} кг`);
     setText('massLimit', t.limit ? `лимит ${t.limit} кг` : '');
     setText('fuelMass', t.fuel > 0 ? `сухая ${fmt(t.dryMass)} + топливо ${fmt(t.fuel)} кг` :
         (empty ? 'Перетащите модули со склада' : 'без топлива (нет двигателя)'));
     bar('massBar', t.limit ? t.wetMass / t.limit : 0);
-    const mark = document.getElementById('massMinMark');
-    if (mark) { mark.style.left = pct(t.limit ? minMass / t.limit : 0); mark.title = `минимум для ${orbitKey}: ${minMass} кг`; }
-    state('teleMass', empty ? 'idle' : t.overLimit ? 'bad' : t.dryMass < minMass ? 'warn' : 'ok');
+    state('teleMass', empty ? 'idle' : t.overLimit ? 'bad' : 'ok');
 
     // Энергия
     setText('totalEnergy', `${t.balance >= 0 ? '+' : ''}${fmt(t.balance)} Вт`);
@@ -1070,21 +1067,16 @@ function updateTelemetry() {
     }
 }
 
-// Тексты карточек орбит зависят от типа спутника (мин. масса) и от правил расчёта (аккумулятор)
+// Требования на карточках орбит берутся из каталога; аккумулятор нужен везде из-за тени Земли
 function refreshOrbitCardTexts() {
     document.querySelectorAll('.orbit-card').forEach(card => {
         const key = (card.dataset.orbit || card.querySelector('h2')?.textContent || '').trim().toUpperCase();
-        const minMass = (minMassByType[currentSatelliteType] || {})[key];
-        if (minMass !== undefined) {
-            card.querySelectorAll('.orbit-stat').forEach(el => {
-                if (!el.textContent.includes('Мин. масса')) return;
-                const icon = el.querySelector('.stat-icon');
-                el.textContent = ' Мин. масса: ' + minMass + ' кг';
-                if (icon) el.prepend(icon);
-            });
-        }
         const req = card.querySelector('.orbit-requirements');
-        if (req && !req.textContent.includes('Аккумулятор')) req.textContent += ', Аккумулятор';
+        const cats = Object.keys((CATALOG?.orbit_requirements || {})[key] || {});
+        if (!req || !cats.length) return;
+        if (!cats.includes('battery')) cats.push('battery');
+        const labels = CATALOG.requirement_labels || {};
+        req.textContent = 'Требования: ' + cats.map(c => (labels[c] || c).replace(/\s*\(.*\)$/, '')).join(', ');
     });
 }
 

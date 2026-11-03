@@ -402,7 +402,6 @@ h2 { font-size: 1.1em; text-transform: uppercase; letter-spacing: 2px; margin-to
 .tele-value { font: 700 1.45em 'Courier New', monospace; color: #e6ecf5; margin: 4px 0 7px; }
 .tele-bar { position: relative; height: 6px; border-radius: 3px; background: #1d2338; overflow: visible; }
 .tele-bar i { display: block; width: 0; height: 100%; max-width: 100%; border-radius: 3px; background: #4a5568; transition: width 0.35s ease, background 0.35s; }
-.tele-bar b { position: absolute; top: -3px; width: 2px; height: 12px; background: #f5b84a; border-radius: 1px; transform: translateX(-1px); }
 .tele-sub { margin-top: 6px; font-size: 0.76em; color: #8b9bb4; line-height: 1.35; }
 .tele-card[data-state="ok"] { border-left-color: #00ff88; }
 .tele-card[data-state="ok"] .tele-value { color: #00ff88; }
