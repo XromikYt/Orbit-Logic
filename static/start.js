@@ -254,6 +254,7 @@ function initMap() {
 }
 
 async function fetchISSPosition() {
+    const badge = document.getElementById('iss-live-badge');
     try {
         const response = await fetch('https://api.wheretheiss.at/v1/satellites/25544');
         if (!response.ok) throw new Error('API error');
@@ -271,6 +272,11 @@ async function fetchISSPosition() {
         if (altEl) altEl.textContent = `${altitude} км`;
         if (velEl) velEl.textContent = `${velocity} км/ч`;
 
+        if (badge) {
+            badge.textContent = 'LIVE ●';
+            badge.classList.remove('offline');
+        }
+
         if (issMarker && issMap && issCircle) {
             issMarker.setLatLng([lat, lon]);
             issCircle.setLatLng([lat, lon]);
@@ -280,6 +286,14 @@ async function fetchISSPosition() {
         }
     } catch (error) {
         console.warn('ISS API недоступен:', error);
+        if (badge) {
+            badge.textContent = 'НЕТ СВЯЗИ';
+            badge.classList.add('offline');
+        }
+        ['iss-coords', 'iss-altitude', 'iss-velocity'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el && el.textContent === 'Загрузка...') el.textContent = 'нет данных';
+        });
     }
 }
 

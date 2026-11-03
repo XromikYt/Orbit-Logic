@@ -46,7 +46,7 @@
 <!-- HERO -->
 <section class="hero" id="about">
     <div class="hero-content">
-        <div class="hero-badge">🏆 Всероссийский конкурс проектов 2026</div>
+        <div class="hero-badge">🎓 Проект для Всероссийского конкурса 2026</div>
         <h1 class="hero-title">
             Собери свой<br>
             <span class="gradient-text hero-big">спутник в космосе</span>
@@ -94,14 +94,14 @@
 <!-- РЕАЛЬНЫЙ КОСМОС -->
 <section class="live-section" id="live">
     <div class="container">
-        <h2 class="section-title reveal">📡 Спутники в реальном времени</h2>
-        <p class="section-subtitle reveal">Данные получены прямо из космоса</p>
+        <h2 class="section-title reveal">📡 Реальный космос</h2>
+        <p class="section-subtitle reveal">Положение МКС обновляется в реальном времени, статистика спутников — снимок каталога</p>
 
         <div class="live-grid">
             <div class="live-card reveal">
                 <div class="live-header">
                     <h3>🛰️ МКС (ISS)</h3>
-                    <span class="live-badge">LIVE ●</span>
+                    <span class="live-badge" id="iss-live-badge">LIVE ●</span>
                 </div>
                 <div class="live-data">
                     <div class="data-row">
@@ -110,51 +110,51 @@
                     </div>
                     <div class="data-row">
                         <span class="data-label">📏 Высота:</span>
-                        <span class="data-value" id="iss-altitude">~408 км</span>
+                        <span class="data-value" id="iss-altitude">Загрузка...</span>
                     </div>
                     <div class="data-row">
                         <span class="data-label">⚡ Скорость:</span>
-                        <span class="data-value" id="iss-velocity">27 600 км/ч</span>
+                        <span class="data-value" id="iss-velocity">Загрузка...</span>
                     </div>
                     <div class="data-row">
                         <span class="data-label">👨‍🚀 Экипаж:</span>
-                        <span class="data-value">7 человек</span>
+                        <span class="data-value">обычно 7 человек</span>
                     </div>
                     <div class="data-row">
                         <span class="data-label">🔄 Обновление:</span>
                         <span class="data-value">каждые 5 сек</span>
                     </div>
                 </div>
-                <p class="live-source">Источник: wheretheiss.at</p>
+                <p class="live-source">Координаты, высота и скорость: wheretheiss.at. Экипаж — справочно, не обновляется.</p>
             </div>
 
             <div class="live-card reveal">
                 <div class="live-header">
-                    <h3>🌍 Активные спутники</h3>
+                    <h3>🌍 Активные спутники, примерно</h3>
                 </div>
                 <div class="live-data">
                     <div class="data-row">
                         <span class="data-label">Всего на орбите:</span>
-                        <span class="data-value counter" data-target="10500">0</span>
+                        <span class="data-value counter" data-target="17400">0</span>
                     </div>
                     <div class="data-row">
                         <span class="data-label">🛰️ Starlink:</span>
-                        <span class="data-value counter" data-target="5400">0</span>
+                        <span class="data-value counter" data-target="11200">0</span>
                     </div>
                     <div class="data-row">
-                        <span class="data-label">🇷🇺 Россия:</span>
-                        <span class="data-value counter" data-target="220">0</span>
-                    </div>
-                    <div class="data-row">
-                        <span class="data-label">🇺🇸 США:</span>
-                        <span class="data-value counter" data-target="4800">0</span>
+                        <span class="data-label">🇺🇸 США, вместе со Starlink:</span>
+                        <span class="data-value counter" data-target="13100">0</span>
                     </div>
                     <div class="data-row">
                         <span class="data-label">🇨🇳 Китай:</span>
-                        <span class="data-value counter" data-target="950">0</span>
+                        <span class="data-value counter" data-target="1600">0</span>
+                    </div>
+                    <div class="data-row">
+                        <span class="data-label">🇷🇺 Россия и СНГ:</span>
+                        <span class="data-value counter" data-target="380">0</span>
                     </div>
                 </div>
-                <p class="live-source">Источник: CelesTrak</p>
+                <p class="live-source">Подсчёт по каталогу CelesTrak SATCAT на 3 ноября 2026, округлено. Числа не обновляются автоматически.</p>
             </div>
         </div>
 
@@ -200,7 +200,7 @@
             <div class="feature-card reveal">
                 <div class="feature-icon">🔬</div>
                 <h3>Научные данные</h3>
-                <p>Реальная телеметрия ISS и NASA API</p>
+                <p>Положение МКС в реальном времени и расчёт её пролётов</p>
             </div>
         </div>
     </div>
@@ -248,14 +248,13 @@
                     <li>✅ Энергетический баланс КА</li>
                     <li>✅ Подсистемы спутника (EPS, COM, AOCS, TCS)</li>
                     <li>✅ Первая космическая скорость: v = √(gR)</li>
-                    <li>✅ Link budget (уравнение связи)</li>
                 </ul>
             </div>
 
             <div class="edu-cards-row">
                 <div class="edu-card-small reveal">
                     <h3>👨‍🏫 Учителям</h3>
-                    <p>Готовый материал для уроков физики и астрономии</p>
+                    <p>Наглядный конструктор, который можно показать на уроках физики и астрономии</p>
                 </div>
                 <div class="edu-card-small reveal">
                     <h3>🎯 Профориентация</h3>
@@ -270,9 +269,9 @@
 <section class="cta-section">
     <div class="container">
         <h2 class="cta-title reveal">🚀 Готов собрать свой спутник?</h2>
-        <p class="cta-subtitle reveal">Присоединяйся к школьникам, которые уже изучают космос</p>
+        <p class="cta-subtitle reveal">Выбери орбиту, установи модули и проверь, долетит ли он</p>
         <a href="index.html" class="btn-primary btn-large reveal">🚀 Начать миссию</a>
-        <p class="cta-footer reveal">🏆 Проект для Всероссийского конкурса 2026</p>
+        <p class="cta-footer reveal">🎓 Проект для Всероссийского конкурса 2026</p>
     </div>
 </section>
 
