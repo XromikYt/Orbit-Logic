@@ -3,42 +3,29 @@
   "_comment": "ЕДИНСТВЕННЫЙ источник данных о модулях, типах и орбитах. Читают app.py (расчёт) и app.js (через GET /modules).",
   "types": {
     "cubesat": {
-      "max_mass": 12,
+      "max_mass": 6,
       "bus_power": 1.5,
       "orbits": [
         "LEO"
-      ],
-      "min_mass": {
-        "LEO": 2
-      }
+      ]
     },
     "cylindrical": {
-      "max_mass": 500,
+      "max_mass": 150,
       "bus_power": 12,
       "orbits": [
         "LEO",
         "MEO",
         "GEO"
-      ],
-      "min_mass": {
-        "LEO": 10,
-        "MEO": 30,
-        "GEO": 50
-      }
+      ]
     },
     "spherical": {
-      "max_mass": 100,
+      "max_mass": 85,
       "bus_power": 4,
       "orbits": [
         "LEO",
         "MEO",
         "GEO"
-      ],
-      "min_mass": {
-        "LEO": 10,
-        "MEO": 30,
-        "GEO": 40
-      }
+      ]
     }
   },
   "orbits": {
@@ -67,6 +54,27 @@
         "antenna_comm",
         "antenna_dipole",
         "antenna_sband"
+      ],
+      "payload": [
+        "gps_mod",
+        "radio_lora",
+        "camera_cmos",
+        "temp_sensor",
+        "magnetometer",
+        "sband",
+        "uhf",
+        "gps",
+        "camera_hd",
+        "transmitter_sci",
+        "particle_det",
+        "magnetometer_sci",
+        "ir_therm",
+        "radiometer",
+        "spectrometer",
+        "dosimeter",
+        "telemetry_sci",
+        "gps_mini",
+        "sband_mini"
       ]
     },
     "MEO": {
@@ -75,10 +83,11 @@
         "panel_large",
         "panel_flex"
       ],
-      "gps": [
-        "gps_mod",
-        "gps",
-        "gps_mini"
+      "antenna": [
+        "antenna_uhf",
+        "antenna_comm",
+        "antenna_dipole",
+        "antenna_sband"
       ],
       "engine": [
         "engine_ion",
@@ -89,6 +98,27 @@
         "battery_li",
         "battery_nih2",
         "battery_agzn"
+      ],
+      "payload": [
+        "gps_mod",
+        "radio_lora",
+        "camera_cmos",
+        "temp_sensor",
+        "magnetometer",
+        "sband",
+        "uhf",
+        "gps",
+        "camera_hd",
+        "transmitter_sci",
+        "particle_det",
+        "magnetometer_sci",
+        "ir_therm",
+        "radiometer",
+        "spectrometer",
+        "dosimeter",
+        "telemetry_sci",
+        "gps_mini",
+        "sband_mini"
       ]
     },
     "GEO": {
@@ -116,17 +146,45 @@
         "thermal",
         "radiator",
         "radiator_flex"
+      ],
+      "orient": [
+        "startracker",
+        "gyro_large",
+        "flywheel",
+        "spin_stab"
+      ],
+      "payload": [
+        "gps_mod",
+        "radio_lora",
+        "camera_cmos",
+        "temp_sensor",
+        "magnetometer",
+        "sband",
+        "uhf",
+        "gps",
+        "camera_hd",
+        "transmitter_sci",
+        "particle_det",
+        "magnetometer_sci",
+        "ir_therm",
+        "radiometer",
+        "spectrometer",
+        "dosimeter",
+        "telemetry_sci",
+        "gps_mini",
+        "sband_mini"
       ]
     }
   },
   "requirement_labels": {
     "panel": "солнечная панель",
     "antenna": "антенна",
-    "gps": "GPS-приёмник",
     "engine": "двигатель",
     "battery": "аккумулятор",
     "sband": "S-band приёмопередатчик",
-    "thermal": "терморегуляция (изоляция или радиатор)"
+    "thermal": "терморегуляция (изоляция или радиатор)",
+    "orient": "система ориентации",
+    "payload": "прибор (камера, датчик, навигация или радио)"
   },
   "categories": [
     {

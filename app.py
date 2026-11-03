@@ -79,10 +79,6 @@ def validate_catalog(doc):
         t_orbits = v.get("orbits")
         if not (isinstance(t_orbits, list) and t_orbits and set(t_orbits) <= set(orbits)):
             p.append(f"types.{t}.orbits: непустой список известных орбит")
-            continue
-        mm = v.get("min_mass")
-        if not (isinstance(mm, dict) and set(t_orbits) <= set(mm) and all(_is_num(x) and x >= 0 for x in mm.values())):
-            p.append(f"types.{t}.min_mass: нужна минимальная масса для каждой разрешённой орбиты")
 
     if set(doc["modules"]) != set(types):
         p.append("типы в modules и types не совпадают")
@@ -199,10 +195,9 @@ modules_db = _catalog_doc["modules"]
 type_limits = {t: v["max_mass"] for t, v in _catalog_doc["types"].items()}
 bus_power = {t: v["bus_power"] for t, v in _catalog_doc["types"].items()}
 type_orbits = {t: list(v["orbits"]) for t, v in _catalog_doc["types"].items()}
-# Минимальная масса зависит от типа И орбиты. Для каждой разрешённой орбиты типа она обязана быть задана.
-min_mass_by_type = {t: dict(v["min_mass"]) for t, v in _catalog_doc["types"].items()}
 orbit_presets = _catalog_doc["orbits"]
 orbit_requirements = {o: {"required_categories": cats} for o, cats in _catalog_doc["orbit_requirements"].items()}
+requirement_labels = _catalog_doc.get("requirement_labels", {})
 catalog_categories = _catalog_doc["categories"]
 role_labels = _catalog_doc["roles"]
 
@@ -358,14 +353,13 @@ def get_modules():
             t: {
                 "max_mass": type_limits[t],
                 "bus_power": bus_power[t],
-                "min_mass": min_mass_by_type[t],
                 "orbits": type_orbits[t]
             }
             for t in type_limits
         },
         "orbits": orbit_presets,
         "orbit_requirements": _catalog_doc["orbit_requirements"],
-        "requirement_labels": _catalog_doc.get("requirement_labels", {}),
+        "requirement_labels": requirement_labels,
         "categories": catalog_categories,
         "roles": role_labels,
         "modules": modules_db
@@ -537,18 +531,10 @@ def calculate():
         })
 
     # 5. Требования орбиты
-    min_required = min_mass_by_type[sat_type][orbit]
-    if total_mass < min_required:
-        return jsonify({
-            "success": False,
-            "message": f"❌ Масса {total_mass} кг < мин. {min_required} кг для {orbit} ({sat_type})!",
-            **summary
-        })
-
     missing = []
     for category, module_list in orbit_requirements[orbit]["required_categories"].items():
         if not any(mod_id in modules for mod_id in module_list):
-            missing.append(category)
+            missing.append(requirement_labels.get(category, category))
 
     if missing:
         return jsonify({
