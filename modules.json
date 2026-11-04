@@ -65,6 +65,9 @@
         "uhf",
         "gps",
         "camera_hd",
+        "particle_detector",
+        "magnetometer_cyl",
+        "radiometer_cyl",
         "transmitter_sci",
         "particle_det",
         "magnetometer_sci",
@@ -109,6 +112,9 @@
         "uhf",
         "gps",
         "camera_hd",
+        "particle_detector",
+        "magnetometer_cyl",
+        "radiometer_cyl",
         "transmitter_sci",
         "particle_det",
         "magnetometer_sci",
@@ -163,6 +169,9 @@
         "uhf",
         "gps",
         "camera_hd",
+        "particle_detector",
+        "magnetometer_cyl",
+        "radiometer_cyl",
         "transmitter_sci",
         "particle_det",
         "magnetometer_sci",
@@ -554,7 +563,7 @@
         "icon": "📍",
         "role": "nav",
         "image": "img/modules/gps.svg",
-        "description": "Навигационный приёмник. Определяет орбиту спутника по сигналам GPS/ГЛОНАСС; на средней орбите без него не обойтись."
+        "description": "Навигационный приёмник. Определяет положение спутника по сигналам GPS/ГЛОНАСС. Считается прибором, поэтому закрывает требование орбиты."
       },
       "camera_hd": {
         "name": "Камера HD",
@@ -573,6 +582,51 @@
         "requires": [
           "antenna"
         ]
+      },
+      "particle_detector": {
+        "name": "Детектор частиц",
+        "mass": 6,
+        "power": 6.0,
+        "area": 0.0,
+        "capacity": 0,
+        "isp": 0,
+        "copies": 1,
+        "cat": "science",
+        "zone": "front",
+        "icon": "⚛️",
+        "role": "sensor",
+        "image": "img/modules/particle.svg",
+        "description": "Детектор заряженных частиц, вроде счётчика Гейгера. Похожий прибор на Эксплорере-1 открыл радиационные пояса Ван Аллена, а приборы этого класса до сих пор следят за космической погодой."
+      },
+      "magnetometer_cyl": {
+        "name": "Магнитометр научный",
+        "mass": 3,
+        "power": 3.0,
+        "area": 0.0,
+        "capacity": 0,
+        "isp": 0,
+        "copies": 1,
+        "cat": "science",
+        "zone": "side",
+        "icon": "🧲",
+        "role": "sensor",
+        "image": "img/modules/magnetometer.svg",
+        "description": "Чувствительный научный магнитометр. Часто выносится на штанге подальше от корпуса, чтобы электроника спутника не искажала измерения магнитного поля Земли."
+      },
+      "radiometer_cyl": {
+        "name": "Радиометр",
+        "mass": 5,
+        "power": 4.0,
+        "area": 0.0,
+        "capacity": 0,
+        "isp": 0,
+        "copies": 1,
+        "cat": "science",
+        "zone": "side",
+        "icon": "📡",
+        "role": "sensor",
+        "image": "img/modules/radiometer.svg",
+        "description": "Радиометр измеряет мощность излучения в выбранном диапазоне, например микроволновом. По этим данным оценивают влажность, температуру и состав атмосферы."
       },
       "startracker": {
         "name": "Звёздный датчик",
