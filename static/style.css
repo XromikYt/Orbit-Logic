@@ -276,7 +276,7 @@ h2 { font-size: 1.1em; text-transform: uppercase; letter-spacing: 2px; margin-to
         linear-gradient(rgba(0,240,255,0.07) 1px, transparent 1px) 0 0 / 20px 20px,
         linear-gradient(90deg, rgba(0,240,255,0.07) 1px, transparent 1px) 0 0 / 20px 20px, #070a14; }
 .analog-art img { display: block; width: 100%; height: auto; max-height: 270px; object-fit: contain; }
-.analog-art figcaption { position: absolute; right: 8px; bottom: 6px; font-size: 0.68em; color: #7d8aa3; letter-spacing: 0.05em; background: rgba(7,10,20,0.85); padding: 2px 6px; border-radius: 4px; }
+.analog-art figcaption { font-size: 0.68em; color: #7d8aa3; letter-spacing: 0.05em; text-align: right; background: rgba(7,10,20,0.85); padding: 4px 10px 6px; }
 .analog-name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 16px 0 2px; }
 .analog-name h3 { margin: 0; font-size: 1.7em; color: #fff; }
 .analog-name span { color: #8b9bb4; font-size: 0.95em; }
