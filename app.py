@@ -1,6 +1,7 @@
 import json
 import math
 import os
+import zlib
 from collections import Counter
 
 from flask import Flask, jsonify, request
@@ -225,8 +226,15 @@ def eclipse_fraction(height_m):
 #  Сходство = 0.30·конструкция + 0.25·орбита + 0.20·масса + 0.25·начинка.
 #  Это эвристика для наглядности, а не научная метрика; поэтому ответ
 #  содержит и список причин («почему похож»), и честную метку силы сходства.
+#  Роли, обязательные на орбите, начинку не сравнивают: они есть у любой
+#  успешной сборки. Спутник тяжелее лимита типа сравнивается с самой тяжёлой
+#  сборкой, но со штрафом: собрать такой же по массе в конструкторе нельзя.
+#  Если сходство почти равное, выбор зависит от самой сборки: разница в пару
+#  пунктов ничего не значит, а так разные сборки получают разные спутники.
 # ====================================================================
 W_CLASS, W_ORBIT, W_MASS, W_ROLES = 0.30, 0.25, 0.20, 0.25
+OVERSIZE_MASS_FACTOR = 0.6   # штраф за массу спутника выше лимита типа
+NEAR_TIE = 0.03              # такая разница в сходстве считается равенством
 # Роли, по которым спутники реально различаются, весят больше «обязательной базы»
 ROLE_WEIGHT = {"camera": 2.0, "sensor": 2.0, "nav": 2.0, "engine": 2.0, "orient": 1.5, "pdu": 0.0}
 CLASS_RU = {"cubesat": "CubeSat (куб)", "cylindrical": "цилиндр", "spherical": "шар"}
@@ -253,6 +261,17 @@ def _orbit_order():
     return sorted(orbit_presets, key=lambda o: orbit_presets[o]["height"])
 
 
+def _mandatory_roles(orbit):
+    """Роли, без которых на орбите не взлететь. Аккумулятор нужен везде из-за тени Земли,
+    а требование «прибор» закрывается разными ролями, поэтому ни одну из них не обязывает."""
+    roles = {"battery"}
+    for ids in orbit_requirements[orbit]["required_categories"].values():
+        found = {m["role"] for db in modules_db.values() for mid, m in db.items() if mid in ids}
+        if len(found) == 1:
+            roles |= found
+    return roles
+
+
 def score_analog(sat, build_type, orbit, wet_mass, build_roles):
     order = _orbit_order()
     # конструкция: тот же тип — 1; цилиндр и шар — один масштаб, форма другая; CubeSat ни с чем не путаем
@@ -261,14 +280,19 @@ def score_analog(sat, build_type, orbit, wet_mass, build_roles):
     elif "cubesat" in (sat["class"], build_type):
         s_class = 0.0
     else:
-        s_class = 0.25
+        s_class = 0.5
     gap = abs(order.index(sat["orbit_class"]) - order.index(orbit))
     s_orbit = {0: 1.0, 1: 0.4}.get(gap, 0.0)
-    ratio = min(wet_mass, sat["mass_kg"]) / max(wet_mass, sat["mass_kg"]) if wet_mass > 0 else 0.0
+    limit = type_limits[build_type]
+    sat_mass = min(sat["mass_kg"], limit)
+    ratio = min(wet_mass, sat_mass) / max(wet_mass, sat_mass) if wet_mass > 0 else 0.0
+    if sat["mass_kg"] > limit:
+        ratio *= OVERSIZE_MASS_FACTOR
     w = lambda r: ROLE_WEIGHT.get(r, 1.0)
-    a, b = set(build_roles), set(sat["roles"])
+    mandatory = _mandatory_roles(orbit)
+    a, b = set(build_roles) - mandatory, set(sat["roles"]) - mandatory
     union = sum(w(r) for r in a | b)
-    s_roles = sum(w(r) for r in a & b) / union if union else 0.0
+    s_roles = sum(w(r) for r in a & b) / union if union else 1.0
     total = W_CLASS * s_class + W_ORBIT * s_orbit + W_MASS * ratio + W_ROLES * s_roles
     return total, {"class": s_class, "orbit": s_orbit, "mass": ratio, "roles": s_roles}
 
@@ -282,7 +306,12 @@ def match_analog(build_type, orbit, wet_mass, module_ids):
     ranked = sorted(
         ((score_analog(s, build_type, orbit, wet_mass, build_roles), s) for s in satellites_db),
         key=lambda x: (-x[0][0], x[1]["id"]))
-    (total, parts), sat = ranked[0]
+    # Главный аналог летал на той же орбите; другие орбиты остаются только в «Ещё похожи»
+    pool = [r for r in ranked if r[1]["orbit_class"] == orbit] or ranked
+    close = [r for r in pool if pool[0][0][0] - r[0][0] < NEAR_TIE]
+    # Одна и та же сборка всегда получает один и тот же спутник
+    seed = zlib.crc32(f"{orbit}:{','.join(sorted(module_ids))}".encode())
+    (total, parts), sat = close[seed % len(close)]
 
     why = []
     if sat["class"] == build_type:
@@ -295,7 +324,7 @@ def match_analog(build_type, orbit, wet_mass, module_ids):
         near = parts["orbit"] > 0
         why.append({"ok": False, "text": (f"Орбита {'соседнего' if near else 'другого'} класса: "
                                           f"у вас {orbit}, у него {sat['orbit_class']}")})
-    if parts["mass"] >= 0.7:
+    if min(wet_mass, sat["mass_kg"]) / max(wet_mass, sat["mass_kg"], 1e-9) >= 0.7:
         why.append({"ok": True, "text": f"Масса близка: у вас {_num_ru(round(wet_mass, 1))} кг, у него {_num_ru(sat['mass_kg'])} кг"})
     else:
         heavier = "тяжелее" if wet_mass > sat["mass_kg"] else "легче"
@@ -309,7 +338,8 @@ def match_analog(build_type, orbit, wet_mass, module_ids):
         why.append({"ok": False, "text": "У вашего есть то, чего не было у него: " + ", ".join(role_labels[r] for r in extra)})
 
     level = next((lv, label) for th, lv, label in LEVELS if total >= th)
-    alt = [{"id": s["id"], "name": s["name"], "similarity": round(t[0] * 100)} for t, s in ranked[1:3]]
+    others = [r for r in pool if r[1] is not sat] + [r for r in ranked if r not in pool]
+    alt =[{"id": s["id"], "name": s["name"], "similarity": round(t[0] * 100)} for t, s in others[:2]]
     keys = ("id", "name", "name_en", "date", "country", "operator", "class", "orbit_class", "mass_kg", "size",
             "orbit", "summary", "highlights", "fate", "url")
     return {
