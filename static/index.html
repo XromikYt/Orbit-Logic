@@ -4,10 +4,100 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Orbit Logic - Конструктор Спутника</title>
+    <!-- Шрифты экрана результата: Exo 2 — заголовки, Inter — текст, JetBrains Mono — числа (все с кириллицей).
+         Без интернета подставятся системные Segoe UI и Consolas — вёрстка не ломается -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
     <link rel="stylesheet" href="style.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
+
+    <!-- Общие заготовки для иллюстраций на карточках типов и орбит.
+         Картинки нарисованы прямо в странице: не зависят от чужих сайтов и работают без интернета -->
+    <svg class="card-art-defs" width="0" height="0" aria-hidden="true" focusable="false">
+        <defs>
+            <radialGradient id="caSpace" cx="50%" cy="35%" r="80%">
+                <stop offset="0" stop-color="#16244f"/><stop offset=".55" stop-color="#0b1330"/><stop offset="1" stop-color="#05070f"/>
+            </radialGradient>
+            <pattern id="caGrid" width="16" height="16" patternUnits="userSpaceOnUse">
+                <path d="M16 0H0V16" fill="none" stroke="#2f6fb0" stroke-width=".5"/>
+            </pattern>
+            <radialGradient id="caOcean" cx="35%" cy="30%" r="75%">
+                <stop offset="0" stop-color="#7cc8ff"/><stop offset=".35" stop-color="#2a7fe0"/><stop offset=".8" stop-color="#0d3a8a"/><stop offset="1" stop-color="#061a45"/>
+            </radialGradient>
+            <linearGradient id="caNight" x1="0" y1="0" x2="1" y2="0">
+                <stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#01030a" stop-opacity=".75"/>
+            </linearGradient>
+            <radialGradient id="caAtmo" cx="50%" cy="50%" r="50%">
+                <stop offset=".78" stop-color="#4fc3ff" stop-opacity="0"/><stop offset=".86" stop-color="#4fc3ff" stop-opacity=".55"/><stop offset="1" stop-color="#4fc3ff" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="caCell" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#2556b8"/><stop offset="1" stop-color="#0c1f48"/>
+            </linearGradient>
+            <pattern id="caCells" width="7" height="7" patternUnits="userSpaceOnUse">
+                <rect width="7" height="7" fill="url(#caCell)"/><path d="M0 0H7V7" fill="none" stroke="#5f8ee6" stroke-width=".5"/>
+            </pattern>
+            <linearGradient id="caGold" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#6b4a10"/><stop offset=".3" stop-color="#f2c94c"/><stop offset=".55" stop-color="#fff1b8"/><stop offset=".8" stop-color="#c9932a"/><stop offset="1" stop-color="#5a3c0c"/>
+            </linearGradient>
+            <linearGradient id="caSteel" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#4a5468"/><stop offset=".45" stop-color="#e6edf7"/><stop offset="1" stop-color="#5b667c"/>
+            </linearGradient>
+            <radialGradient id="caMetal" cx="35%" cy="30%" r="75%">
+                <stop offset="0" stop-color="#ffffff"/><stop offset=".4" stop-color="#b8c4d6"/><stop offset="1" stop-color="#2b3448"/>
+            </radialGradient>
+            <radialGradient id="caGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0" stop-color="#7fe9ff" stop-opacity=".9"/><stop offset="1" stop-color="#7fe9ff" stop-opacity="0"/>
+            </radialGradient>
+            <!-- звёзды -->
+            <g id="caStars" fill="#fff">
+                <circle cx="14" cy="18" r=".9"/><circle cx="40" cy="62" r=".6"/><circle cx="66" cy="12" r="1.1"/><circle cx="92" cy="40" r=".5"/>
+                <circle cx="118" cy="20" r=".8"/><circle cx="146" cy="8" r=".6"/><circle cx="178" cy="26" r="1"/><circle cx="204" cy="10" r=".5"/>
+                <circle cx="232" cy="44" r=".8"/><circle cx="258" cy="16" r="1.2"/><circle cx="286" cy="34" r=".6"/><circle cx="308" cy="12" r=".9"/>
+                <circle cx="22" cy="104" r=".7"/><circle cx="300" cy="86" r=".8"/><circle cx="276" cy="128" r=".5"/><circle cx="250" cy="96" r=".6"/>
+                <circle cx="56" cy="140" r=".6"/><circle cx="296" cy="160" r="1"/><circle cx="12" cy="170" r=".5"/><circle cx="214" cy="164" r=".7"/>
+            </g>
+            <!-- маленькая Земля (радиус 21) с материками, ночной стороной и атмосферой -->
+            <clipPath id="caEarthClip"><circle r="21"/></clipPath>
+            <g id="caEarth">
+                <circle r="27" fill="url(#caAtmo)"/>
+                <circle r="21" fill="url(#caOcean)"/>
+                <g clip-path="url(#caEarthClip)" fill="#4fae73" opacity=".9">
+                    <path d="M-15 -12c4-4 10-3 12 1s-1 6-4 7-2 5-6 6-7-3-6-7 1-4 4-7z"/>
+                    <path d="M2 -16c5-2 11 0 13 4s-2 5-5 5-4 3-7 2-4-4-3-7 0-3 2-4z"/>
+                    <path d="M4 2c4-1 7 2 7 6s-3 9-6 9-4-4-5-8 0-6 4-7z"/>
+                    <path d="M-12 8c2-1 5 0 5 3s-2 5-4 5-3-2-3-4 0-3 2-4z"/>
+                </g>
+                <g clip-path="url(#caEarthClip)" fill="#fff" opacity=".35">
+                    <ellipse cx="-6" cy="-4" rx="9" ry="1.6"/><ellipse cx="9" cy="10" rx="7" ry="1.4"/>
+                </g>
+                <circle r="21" fill="url(#caNight)"/>
+            </g>
+            <!-- фон карточки: космос, сетка чертежа, звёзды -->
+            <g id="caBack">
+                <rect width="320" height="180" fill="url(#caSpace)"/>
+                <rect width="320" height="180" fill="url(#caGrid)" opacity=".22"/>
+                <use href="#caStars"/>
+            </g>
+            <!-- край Земли внизу карточки типа -->
+            <g id="caLimb">
+                <circle cx="70" cy="390" r="250" fill="#4fc3ff" opacity=".12"/>
+                <circle cx="70" cy="390" r="240" fill="url(#caOcean)"/>
+                <ellipse cx="40" cy="166" rx="46" ry="6" fill="#4fae73" opacity=".45"/>
+                <ellipse cx="110" cy="172" rx="22" ry="3" fill="#fff" opacity=".25"/>
+                <circle cx="70" cy="390" r="240" fill="none" stroke="#7fe9ff" stroke-width="2.5" opacity=".7"/>
+            </g>
+            <!-- значок спутника на орбите -->
+            <g id="caSat">
+                <circle r="9" fill="url(#caGlow)"/>
+                <rect x="-11" y="-2.2" width="7" height="4.4" fill="url(#caCells)" stroke="#9cc0ff" stroke-width=".4"/>
+                <rect x="4" y="-2.2" width="7" height="4.4" fill="url(#caCells)" stroke="#9cc0ff" stroke-width=".4"/>
+                <rect x="-3" y="-3" width="6" height="6" rx="1" fill="#f2c94c" stroke="#fff6cc" stroke-width=".5"/>
+            </g>
+        </defs>
+    </svg>
 
     <!-- Анимированный космический фон -->
     <div class="space-background">
@@ -42,17 +132,42 @@
         </div>
         <div class="type-cards">
             <!-- CubeSat -->
-            <div class="type-card" onclick="selectSatelliteType('cubesat', this)">
+            <div class="type-card" data-type="cubesat" onclick="selectSatelliteType('cubesat', this)">
                 <div class="type-image cubesat-bg">
-                    <img src="https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?w=400&h=300&fit=crop" alt="CubeSat" class="type-photo">
-                    <div class="type-overlay">📦</div>
+                    <svg class="card-art" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" role="img" aria-label="CubeSat 3U с раскрытыми солнечными панелями">
+                        <use href="#caBack"/><use href="#caLimb"/>
+                        <g class="ca-float">
+                            <!-- антенны -->
+                            <g stroke="#dfe7f2" stroke-width="1.3" stroke-linecap="round">
+                                <line x1="168" y1="42" x2="168" y2="14"/><line x1="160" y1="140" x2="150" y2="166"/>
+                            </g>
+                            <!-- левая и правая панели продолжают плоскости граней -->
+                            <path d="M168 48 L124 26 L124 106 L168 128 Z" fill="url(#caCells)" stroke="#9cc0ff" stroke-width=".8"/>
+                            <path d="M208 48 L252 26 L252 106 L208 128 Z" fill="url(#caCells)" stroke="#9cc0ff" stroke-width=".8"/>
+                            <g stroke="#c9d6e8" stroke-width=".7" opacity=".7">
+                                <line x1="146" y1="37" x2="146" y2="117"/><line x1="230" y1="37" x2="230" y2="117"/>
+                            </g>
+                            <!-- корпус 3U -->
+                            <path d="M188 38 L208 48 L188 58 L168 48 Z" fill="#c9d6e8"/>
+                            <path d="M168 48 L188 58 L188 140 L168 130 Z" fill="url(#caCells)"/>
+                            <path d="M188 58 L208 48 L208 130 L188 140 Z" fill="url(#caCells)" opacity=".75"/>
+                            <g fill="none" stroke="#e6edf7" stroke-width="1.4" stroke-linejoin="round">
+                                <path d="M168 48 L188 38 L208 48 L208 130 L188 140 L168 130 Z"/><path d="M168 48 L188 58 L208 48 M188 58 V140"/>
+                            </g>
+                            <g fill="none" stroke="#e6edf7" stroke-width=".9" opacity=".8">
+                                <path d="M168 75 L188 85 L208 75"/><path d="M168 102 L188 112 L208 102"/>
+                            </g>
+                            <circle cx="178" cy="66" r="2.6" fill="#0b0d17" stroke="#9fb0c8" stroke-width=".8"/>
+                        </g>
+                        <text class="ca-label" x="14" y="22">3U · 10×10×30 см</text>
+                    </svg>
                 </div>
                 <div class="type-info">
                     <h2>CUBESAT</h2>
                     <h3>Кубический нано-спутник</h3>
                     <div class="type-stats">
-                        <div class="type-stat"><span class="stat-icon">️</span> Макс. масса: 6 кг</div>
-                        <div class="type-stat"><span class="stat-icon">📦</span> 14 уникальных модулей</div>
+                        <div class="type-stat" data-stat="max_mass"><span class="stat-icon">⚖️</span> Макс. масса: 6 кг</div>
+                        <div class="type-stat" data-stat="modules"><span class="stat-icon">📦</span> 14 модулей</div>
                         <div class="type-stat"><span class="stat-icon">🎯</span> IoT, образование, эксперименты</div>
                     </div>
                     <p class="type-desc">Компактный формат 3U: 10×10×30 см и до 6 кг. Идеален для студенческих проектов и легких научных нагрузок.</p>
@@ -60,17 +175,40 @@
                 </div>
             </div>
             <!-- Cylindrical -->
-            <div class="type-card" onclick="selectSatelliteType('cylindrical', this)">
+            <div class="type-card" data-type="cylindrical" onclick="selectSatelliteType('cylindrical', this)">
                 <div class="type-image cylindrical-bg">
-                    <img src="https://images.unsplash.com/photo-1516849841032-87cbac4d88f7?w=400&h=300&fit=crop" alt="Cylindrical Satellite" class="type-photo">
-                    <div class="type-overlay">🛢️</div>
+                    <svg class="card-art" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Цилиндрический спутник с панелями и антенной-тарелкой">
+                        <use href="#caBack"/><use href="#caLimb"/>
+                        <g transform="translate(0 12)"><g class="ca-float">
+                            <!-- штанги и солнечные крылья -->
+                            <g stroke="#c9d6e8" stroke-width="1.6"><line x1="170" y1="88" x2="150" y2="88"/><line x1="222" y1="88" x2="242" y2="88"/></g>
+                            <path d="M150 70 L104 62 L104 114 L150 106 Z" fill="url(#caCells)" stroke="#9cc0ff" stroke-width=".8"/>
+                            <path d="M242 70 L288 62 L288 114 L242 106 Z" fill="url(#caCells)" stroke="#9cc0ff" stroke-width=".8"/>
+                            <!-- сопло -->
+                            <path d="M188 128 L204 128 L212 148 L180 148 Z" fill="url(#caSteel)" stroke="#2b3448" stroke-width=".6"/>
+                            <ellipse cx="196" cy="148" rx="16" ry="3.5" fill="#1a2030"/>
+                            <!-- корпус: золотая плёнка, пояс солнечных элементов -->
+                            <rect x="170" y="48" width="52" height="78" fill="url(#caGold)"/>
+                            <rect x="170" y="64" width="52" height="40" fill="url(#caCells)"/>
+                            <g stroke="#0a1430" stroke-width="1"><line x1="180" y1="64" x2="180" y2="104"/><line x1="190" y1="64" x2="190" y2="104"/><line x1="202" y1="64" x2="202" y2="104"/><line x1="212" y1="64" x2="212" y2="104"/></g>
+                            <rect x="170" y="64" width="52" height="40" fill="url(#caSteel)" opacity=".18"/>
+                            <ellipse cx="196" cy="126" rx="26" ry="7" fill="#7a5a18"/>
+                            <ellipse cx="196" cy="48" rx="26" ry="7" fill="#dfe7f2" stroke="#8f9db3" stroke-width=".8"/>
+                            <!-- антенна-тарелка -->
+                            <line x1="196" y1="48" x2="196" y2="30" stroke="#dfe7f2" stroke-width="1.6"/>
+                            <path d="M176 22 Q196 42 216 22 Z" fill="url(#caMetal)"/>
+                            <ellipse cx="196" cy="22" rx="20" ry="4.5" fill="#eef3fa" stroke="#9fb0c8" stroke-width=".7"/>
+                            <circle cx="196" cy="24" r="2" fill="#ff8a3d"/>
+                        </g></g>
+                        <text class="ca-label" x="14" y="22">цилиндр · 2 крыла</text>
+                    </svg>
                 </div>
                 <div class="type-info">
                     <h2>КЛАССИКА</h2>
                     <h3>Цилиндрический спутник</h3>
                     <div class="type-stats">
-                        <div class="type-stat"><span class="stat-icon">️</span> Макс. масса: 150 кг</div>
-                        <div class="type-stat"><span class="stat-icon">📦</span> 14 уникальных модулей</div>
+                        <div class="type-stat" data-stat="max_mass"><span class="stat-icon">⚖️</span> Макс. масса: 150 кг</div>
+                        <div class="type-stat" data-stat="modules"><span class="stat-icon">📦</span> 18 модулей</div>
                         <div class="type-stat"><span class="stat-icon">🎯</span> Связь, наблюдение Земли</div>
                     </div>
                     <p class="type-desc">Классический цилиндр с большими панелями. Мощный и универсальный аппарат для серьезных миссий.</p>
@@ -78,17 +216,31 @@
                 </div>
             </div>
             <!-- Spherical -->
-            <div class="type-card" onclick="selectSatelliteType('spherical', this)">
+            <div class="type-card" data-type="spherical" onclick="selectSatelliteType('spherical', this)">
                 <div class="type-image spherical-bg">
-                    <img src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=400&h=300&fit=crop" alt="Spherical Satellite" class="type-photo">
-                    <div class="type-overlay">⚪</div>
+                    <svg class="card-art" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Сферический спутник с четырьмя штыревыми антеннами">
+                        <use href="#caBack"/><use href="#caLimb"/>
+                        <g class="ca-float">
+                            <!-- четыре штыревые антенны, отведённые назад -->
+                            <g stroke="#dfe7f2" stroke-width="1.5" stroke-linecap="round">
+                                <line x1="206" y1="96" x2="112" y2="150"/><line x1="206" y1="96" x2="104" y2="128"/>
+                                <line x1="206" y1="96" x2="132" y2="166"/><line x1="206" y1="96" x2="122" y2="160"/>
+                            </g>
+                            <!-- полированный шар -->
+                            <circle cx="214" cy="84" r="38" fill="url(#caMetal)"/>
+                            <ellipse cx="214" cy="84" rx="38" ry="9" fill="none" stroke="#5b6880" stroke-width="1.2" opacity=".85"/>
+                            <ellipse cx="200" cy="66" rx="12" ry="7" fill="#fff" opacity=".45"/>
+                            <circle cx="214" cy="84" r="38" fill="none" stroke="#7fe9ff" stroke-width=".8" opacity=".5"/>
+                        </g>
+                        <text class="ca-label" x="14" y="22">шар · 4 антенны-штыря</text>
+                    </svg>
                 </div>
                 <div class="type-info">
                     <h2>РЕТРО</h2>
                     <h3>Сферический научный</h3>
                     <div class="type-stats">
-                        <div class="type-stat"><span class="stat-icon">⚖️</span> Макс. масса: 85 кг</div>
-                        <div class="type-stat"><span class="stat-icon">📦</span> 14 уникальных модулей</div>
+                        <div class="type-stat" data-stat="max_mass"><span class="stat-icon">⚖️</span> Макс. масса: 85 кг</div>
+                        <div class="type-stat" data-stat="modules"><span class="stat-icon">📦</span> 19 модулей</div>
                         <div class="type-stat"><span class="stat-icon">🎯</span> Фундаментальная наука</div>
                     </div>
                     <p class="type-desc">Металлический шар с длинными антеннами. Стиль Спутника-1 для фундаментальных научных миссий.</p>
@@ -103,7 +255,7 @@
         <div class="column warehouse" id="warehouseColumn"></div>
 
         <div class="column assembly-zone">
-            <h2>️ Зона сборки</h2>
+            <h2>🛠️ Зона сборки</h2>
             <div class="satellite-3d-container" id="satellite3d"></div>
             <div class="assembly-hint">
                 <p>💡 Перетащите модуль на спутник — он примагнитится к нужной зоне</p>
@@ -167,18 +319,37 @@
     <!-- ЭКРАН ВЫБОРА ОРБИТЫ -->
     <div id="orbitScreen" class="orbit-screen" style="display: none;">
         <div class="orbit-header">
-            <h1> Выберите орбиту для запуска</h1>
+            <h1>🌍 Выберите орбиту для запуска</h1>
             <p>Ваш спутник готов! Куда отправим?</p>
         </div>
         <div class="orbit-cards">
             <div class="orbit-card" onclick="selectOrbit('LEO', this)">
-                <div class="orbit-image leo-bg"></div>
+                <div class="orbit-image leo-bg">
+                    <svg class="card-art" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Орбита LEO в масштабе рядом с Землёй">
+                        <use href="#caBack"/>
+                        <g transform="rotate(-12 160 92)">
+                            <ellipse class="ca-orbit" cx="160" cy="92" rx="87.6" ry="26.3"/>
+                            <ellipse class="ca-orbit" cx="160" cy="92" rx="139" ry="41.7"/>
+                            <ellipse class="ca-orbit-on" cx="160" cy="92" rx="22.3" ry="6.7"/>
+                            <!-- спутник за Землёй (вторая половина витка): Земля нарисована поверх и закрывает его -->
+                            <g opacity="0"><use href="#caSat" transform="scale(0.5)"/><animateMotion dur="3s" repeatCount="indefinite" path="M182.3 92 A22.3 6.7 0 0 1 137.7 92 A22.3 6.7 0 0 1 182.3 92"/><animate attributeName="opacity" values="0;1" keyTimes="0;.5" calcMode="discrete" dur="3s" repeatCount="indefinite"/></g>
+                        </g>
+                        <use href="#caEarth" x="160" y="92"/>
+                        <g transform="rotate(-12 160 92)">
+                            <path class="ca-orbit-on" d="M182.3 92 A22.3 6.7 0 0 1 137.7 92"/>
+                            <!-- спутник перед Землёй (первая половина витка) -->
+                            <g><use href="#caSat" transform="scale(0.5)"/><animateMotion dur="3s" repeatCount="indefinite" path="M182.3 92 A22.3 6.7 0 0 1 137.7 92 A22.3 6.7 0 0 1 182.3 92"/><animate attributeName="opacity" values="1;0" keyTimes="0;.5" calcMode="discrete" dur="3s" repeatCount="indefinite"/></g>
+                        </g>
+                        <text class="ca-label" x="14" y="22">h = 400 км · виток ≈ 92 мин</text>
+                        <text class="ca-note" x="306" y="170" text-anchor="end">Земля и орбиты в одном масштабе</text>
+                    </svg>
+                </div>
                 <div class="orbit-info">
                     <h2>LEO</h2>
                     <h3>Низкая околоземная орбита</h3>
                     <div class="orbit-stats">
                         <div class="orbit-stat"><span class="stat-icon">📏</span> Высота: 200–2 000 км</div>
-                        <div class="orbit-stat"><span class="stat-icon">️</span> Период: ~90 мин</div>
+                        <div class="orbit-stat"><span class="stat-icon">⏱️</span> Период: ~90 мин</div>
                         <div class="orbit-stat"><span class="stat-icon">📡</span> Низкая задержка связи</div>
                     </div>
                     <p class="orbit-desc">Идеально для наблюдения Земли, МКС, спутников связи Starlink.</p>
@@ -186,21 +357,59 @@
                 </div>
             </div>
             <div class="orbit-card" onclick="selectOrbit('MEO', this)">
-                <div class="orbit-image meo-bg"></div>
+                <div class="orbit-image meo-bg">
+                    <svg class="card-art" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Орбита MEO в масштабе рядом с Землёй">
+                        <use href="#caBack"/>
+                        <g transform="rotate(-12 160 92)">
+                            <ellipse class="ca-orbit" cx="160" cy="92" rx="22.3" ry="6.7"/>
+                            <ellipse class="ca-orbit" cx="160" cy="92" rx="139" ry="41.7"/>
+                            <ellipse class="ca-orbit-on" cx="160" cy="92" rx="87.6" ry="26.3"/>
+                            <!-- спутник за Землёй (вторая половина витка): Земля нарисована поверх и закрывает его -->
+                            <g opacity="0"><use href="#caSat" transform="scale(0.8)"/><animateMotion dur="9s" repeatCount="indefinite" path="M247.6 92 A87.6 26.3 0 0 1 72.4 92 A87.6 26.3 0 0 1 247.6 92"/><animate attributeName="opacity" values="0;1" keyTimes="0;.5" calcMode="discrete" dur="9s" repeatCount="indefinite"/></g>
+                        </g>
+                        <use href="#caEarth" x="160" y="92"/>
+                        <g transform="rotate(-12 160 92)">
+                            <path class="ca-orbit-on" d="M247.6 92 A87.6 26.3 0 0 1 72.4 92"/>
+                            <!-- спутник перед Землёй (первая половина витка) -->
+                            <g><use href="#caSat" transform="scale(0.8)"/><animateMotion dur="9s" repeatCount="indefinite" path="M247.6 92 A87.6 26.3 0 0 1 72.4 92 A87.6 26.3 0 0 1 247.6 92"/><animate attributeName="opacity" values="1;0" keyTimes="0;.5" calcMode="discrete" dur="9s" repeatCount="indefinite"/></g>
+                        </g>
+                        <text class="ca-label" x="14" y="22">h = 20 200 км · виток ≈ 12 ч</text>
+                        <text class="ca-note" x="306" y="170" text-anchor="end">Земля и орбиты в одном масштабе</text>
+                    </svg>
+                </div>
                 <div class="orbit-info">
                     <h2>MEO</h2>
                     <h3>Средняя околоземная орбита</h3>
                     <div class="orbit-stats">
                         <div class="orbit-stat"><span class="stat-icon">📏</span> Высота: 2 000–35 786 км</div>
                         <div class="orbit-stat"><span class="stat-icon">⏱️</span> Период: 2–24 часа</div>
-                        <div class="orbit-stat"><span class="stat-icon"></span> GPS / ГЛОНАСС навигация</div>
+                        <div class="orbit-stat"><span class="stat-icon">🧭</span> GPS / ГЛОНАСС навигация</div>
                     </div>
                     <p class="orbit-desc">Орбита навигационных спутников GPS и ГЛОНАСС.</p>
                     <div class="orbit-requirements">Требования: солнечная панель, антенна, двигатель, аккумулятор, прибор</div>
                 </div>
             </div>
             <div class="orbit-card" onclick="selectOrbit('GEO', this)">
-                <div class="orbit-image geo-bg"></div>
+                <div class="orbit-image geo-bg">
+                    <svg class="card-art" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Орбита GEO в масштабе рядом с Землёй">
+                        <use href="#caBack"/>
+                        <g transform="rotate(-12 160 92)">
+                            <ellipse class="ca-orbit" cx="160" cy="92" rx="22.3" ry="6.7"/>
+                            <ellipse class="ca-orbit" cx="160" cy="92" rx="87.6" ry="26.3"/>
+                            <ellipse class="ca-orbit-on" cx="160" cy="92" rx="139" ry="41.7"/>
+                            <!-- спутник за Землёй (вторая половина витка): Земля нарисована поверх и закрывает его -->
+                            <g opacity="0"><use href="#caSat" transform="scale(0.8)"/><animateMotion dur="16s" repeatCount="indefinite" path="M299 92 A139 41.7 0 0 1 21 92 A139 41.7 0 0 1 299 92"/><animate attributeName="opacity" values="0;1" keyTimes="0;.5" calcMode="discrete" dur="16s" repeatCount="indefinite"/></g>
+                        </g>
+                        <use href="#caEarth" x="160" y="92"/>
+                        <g transform="rotate(-12 160 92)">
+                            <path class="ca-orbit-on" d="M299 92 A139 41.7 0 0 1 21 92"/>
+                            <!-- спутник перед Землёй (первая половина витка) -->
+                            <g><use href="#caSat" transform="scale(0.8)"/><animateMotion dur="16s" repeatCount="indefinite" path="M299 92 A139 41.7 0 0 1 21 92 A139 41.7 0 0 1 299 92"/><animate attributeName="opacity" values="1;0" keyTimes="0;.5" calcMode="discrete" dur="16s" repeatCount="indefinite"/></g>
+                        </g>
+                        <text class="ca-label" x="14" y="22">h = 35 786 км · виток 24 ч</text>
+                        <text class="ca-note" x="306" y="170" text-anchor="end">Земля и орбиты в одном масштабе</text>
+                    </svg>
+                </div>
                 <div class="orbit-info">
                     <h2>GEO</h2>
                     <h3>Геостационарная орбита</h3>
@@ -232,7 +441,27 @@
             <div class="launch-stages" id="launchStages"></div>
         </div>
         <div class="launch-result" id="launchResult" style="display: none;">
-            <div class="result-grid">
+            <!-- Отказ: заполняет renderFailure() в app.js -->
+            <section class="fail-panel" id="failPanel" hidden>
+                <div class="fail-emblem" id="failEmblem" aria-hidden="true"></div>
+                <div class="fail-body">
+                    <div class="fail-kicker">Запуск отменён</div>
+                    <h1 class="fail-title" id="failTitle"></h1>
+                    <p class="fail-lead" id="failLead"></p>
+                    <ul class="fail-missing" id="failMissing" hidden></ul>
+                    <div class="fail-meters" id="failMeters" hidden></div>
+                    <div class="fail-facts" id="failFacts"></div>
+                    <div class="fail-hint">
+                        <b>Что исправить</b>
+                        <p id="failHint"></p>
+                    </div>
+                    <div class="fail-actions">
+                        <button class="fly-btn" onclick="returnToAssemblyAfterFailure()">← Вернуться к сборке</button>
+                        <button class="back-btn" onclick="resetAll()">Собрать новый спутник</button>
+                    </div>
+                </div>
+            </section>
+            <div class="result-grid" id="resultGrid">
                 <!-- Левая колонка: итог запуска и состав спутника -->
                 <div class="result-main">
                     <h1 id="resultTitle">Результат</h1>
@@ -328,6 +557,7 @@
     </div>
 
     <script src="launch-scene.js"></script>
+    <script src="models3d.js"></script>
     <script src="app.js"></script>
 
 </body>

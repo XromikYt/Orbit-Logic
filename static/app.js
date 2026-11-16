@@ -6,6 +6,20 @@
 //  • Физический баланс энергии
 // ====================================================================
 
+// === ОФОРМЛЕНИЕ ЭКРАНОВ РЕЗУЛЬТАТА ===
+// «Сдержанная» тема (класс theme-calm на body) — приглушённые цвета вместо неона: см. конец style.css.
+// Прежний вид не удалён: откройте сайт с ?theme=neon — выбор запомнится в браузере; ?theme=calm возвращает новый.
+// Вид по умолчанию для всех — в следующей строке ('neon' — прежний неон, 'calm' — сдержанный).
+const DEFAULT_THEME = 'neon';
+(function applyTheme() {
+    let theme = new URLSearchParams(location.search).get('theme');
+    try {
+        if (theme === 'calm' || theme === 'neon') localStorage.setItem('orbitlogic.theme', theme);
+        else theme = localStorage.getItem('orbitlogic.theme');
+    } catch (_) { /* приватный режим: просто берём тему по умолчанию */ }
+    document.body.classList.toggle('theme-calm', (theme === 'calm' || theme === 'neon' ? theme : DEFAULT_THEME) === 'calm');
+})();
+
 // === БАЗА МОДУЛЕЙ ===
 // Единственный источник — modules.json на сервере; клиент получает его через GET /modules
 // (loadCatalog). Здесь данные НЕ дублируются: раньше копия в app.js расходилась с app.py.
@@ -73,12 +87,40 @@ function applyCatalog(c) {
         busPower[t] = v.bus_power;
         ALLOWED_ORBITS[t] = v.orbits;
     }
+    refreshTypeCardTexts();
     if (currentSatelliteType) {
         modulesDB = modulesByType[currentSatelliteType] || {};
         buildWarehouse();
         applyOrbitRestrictions();
         updateTelemetry();
     }
+}
+
+// Слово по числу: 1 модуль, 2 модуля, 5 модулей
+function ruPlural(n, forms) {
+    const m10 = n % 10, m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return forms[0];
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return forms[1];
+    return forms[2];
+}
+
+// Цифры на карточках типов берутся из каталога: раньше они были вписаны в index.html и расходились с modules.json
+function refreshTypeCardTexts() {
+    document.querySelectorAll('.type-card[data-type]').forEach(card => {
+        const type = card.dataset.type;
+        const info = CATALOG && CATALOG.types && CATALOG.types[type];
+        if (!info) return;
+        const set = (stat, text) => {
+            const el = card.querySelector(`[data-stat="${stat}"]`);
+            if (!el) return;
+            const icon = el.querySelector('.stat-icon');
+            el.textContent = ' ' + text;
+            if (icon) el.prepend(icon);
+        };
+        set('max_mass', `Макс. масса: ${info.max_mass} кг`);
+        const n = Object.keys((CATALOG.modules || {})[type] || {}).length;
+        if (n) set('modules', `${n} ${ruPlural(n, ['модуль', 'модуля', 'модулей'])}`);
+    });
 }
 
 function catalogBanner(text, retry) {
@@ -211,11 +253,11 @@ function init3D() {
         mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(mouse, camera);
-        const hits = raycaster.intersectObjects(satelliteGroup.children, true);
-        if (hits.length) {
-            let obj = hits[0].object;
+        // Перебираем все пересечения по порядку: первым может оказаться корпус, а модуль — за ним
+        for (const hit of raycaster.intersectObjects(satelliteGroup.children, true)) {
+            let obj = hit.object;
             while (obj && !obj.userData.uid) obj = obj.parent;
-            if (obj && obj.userData.uid) removeModuleByUid(obj.userData.uid);
+            if (obj && obj.userData.uid) { removeModuleByUid(obj.userData.uid); break; }
         }
     });
 
@@ -232,6 +274,7 @@ function animate() {
         satelliteGroup.rotation.y += 0.005;
         satelliteGroup.rotation.x = Math.sin(Date.now() * 0.001) * 0.1;
     }
+    if (typeof fitCameraStep === 'function') fitCameraStep();    // models3d.js: плавная подгонка камеры
     if (renderer && scene && camera) renderer.render(scene, camera);
 }
 
@@ -431,85 +474,12 @@ function clearSatellite() {
     moduleMeshes = {};
     uidByObject.clear();
     installedModules = [];
+    if (typeof resetModuleSlots === 'function') resetModuleSlots();   // models3d.js: все точки крепления снова свободны
 }
 
 // ============================================================
-//  КОРПУСА СПУТНИКОВ
+//  КОРПУСА СПУТНИКОВ — см. models3d.js (rebuildSatelliteBase)
 // ============================================================
-function rebuildSatelliteBase(type) {
-    if (!satelliteGroup) return;
-    clearSatellite();
-
-    const bodyGroup = new THREE.Group();
-
-    if (type === 'cubesat') {
-        const body = new THREE.Mesh(
-            new THREE.BoxGeometry(1, 1, 1),
-            new THREE.MeshStandardMaterial({color: 0xe8e8e8, metalness: 0.3, roughness: 0.7})
-        );
-        bodyGroup.add(body);
-        const panelMat = new THREE.MeshStandardMaterial({color: 0x1a3a6e, metalness: 0.8, roughness: 0.2});
-        const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.85, 0.85), panelMat);
-        p1.position.set(0.52, 0, 0);
-        bodyGroup.add(p1);
-        const p2 = p1.clone();
-        p2.position.set(-0.52, 0, 0);
-        bodyGroup.add(p2);
-        const antMat = new THREE.MeshStandardMaterial({color: 0x888888, metalness: 0.9, roughness: 0.1});
-        const a1 = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.3, 8), antMat);
-        a1.position.set(0.15, 0.65, 0.15);
-        bodyGroup.add(a1);
-        const a2 = a1.clone();
-        a2.position.set(-0.15, 0.65, -0.15);
-        bodyGroup.add(a2);
-    } else if (type === 'spherical') {
-        const sphere = new THREE.Mesh(
-            new THREE.SphereGeometry(0.7, 32, 32),
-            new THREE.MeshStandardMaterial({color: 0xc0c0c0, metalness: 0.9, roughness: 0.1})
-        );
-        bodyGroup.add(sphere);
-        const antMat = new THREE.MeshStandardMaterial({color: 0xaaaaaa, metalness: 0.95, roughness: 0.05});
-        for (let i = 0; i < 4; i++) {
-            const a = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1.2, 8), antMat);
-            const ang = (i / 4) * Math.PI * 2;
-            a.position.set(Math.cos(ang) * 0.3, -0.9, Math.sin(ang) * 0.3);
-            a.rotation.z = Math.cos(ang) * 0.3;
-            a.rotation.x = Math.sin(ang) * 0.3;
-            bodyGroup.add(a);
-        }
-    } else {
-        const body = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.6, 0.6, 1.8, 32),
-            new THREE.MeshStandardMaterial({color: 0xe8e8e8, metalness: 0.7, roughness: 0.3})
-        );
-        bodyGroup.add(body);
-        const thermal = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.62, 0.62, 1.6, 32),
-            new THREE.MeshStandardMaterial({color: 0xd4af37, metalness: 0.9, roughness: 0.2, emissive: 0x332200})
-        );
-        thermal.position.y = 0.1;
-        bodyGroup.add(thermal);
-        for (let i = 0; i < 3; i++) {
-            const ring = new THREE.Mesh(
-                new THREE.TorusGeometry(0.63, 0.03, 8, 32),
-                new THREE.MeshStandardMaterial({color: 0x888888, metalness: 0.9, roughness: 0.1})
-            );
-            ring.position.y = -0.6 + i * 0.6;
-            ring.rotation.x = Math.PI / 2;
-            bodyGroup.add(ring);
-        }
-        const plateMat = new THREE.MeshStandardMaterial({color: 0xcccccc, metalness: 0.8, roughness: 0.2});
-        const top = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.1, 32), plateMat);
-        top.position.y = 0.95;
-        bodyGroup.add(top);
-        const bot = top.clone();
-        bot.position.y = -0.95;
-        bodyGroup.add(bot);
-    }
-
-    bodyGroup.name = 'satellite-body';
-    satelliteGroup.add(bodyGroup);
-}
 
 // ============================================================
 //  DRAG & DROP
@@ -533,8 +503,9 @@ function setupDragDrop() {
         mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(mouse, camera);
         const hits = raycaster.intersectObjects(satelliteGroup.children, true);
-        const point = hits.length ? hits[0].point : getDefaultPosition(modulesDB[moduleId].zone);
-        installModule(moduleId, point);
+        // Точка попадания — в мировых координатах, а точки крепления заданы в системе спутника
+        const point = hits.length ? satelliteGroup.worldToLocal(hits[0].point.clone()) : getDefaultPosition(modulesDB[moduleId].zone);
+        installModule(moduleId, point, hits.length > 0);
     });
 }
 
@@ -556,7 +527,9 @@ function getDefaultPosition(zone) {
 // ============================================================
 //  УСТАНОВКА / УДАЛЕНИЕ МОДУЛЕЙ (ЭКЗЕМПЛЯРЫ)
 // ============================================================
-function installModule(moduleId, position) {
+// snap — модуль бросили на спутник: ставим в ближайшую свободную точку крепления своей зоны.
+// Без snap (кнопка «Установить») берётся первая свободная. Форму и место считает models3d.js.
+function installModule(moduleId, position, snap) {
     const mod = modulesDB[moduleId];
     if (!mod) return;
     const n = installedModules.filter(m => m === moduleId).length;
@@ -566,7 +539,9 @@ function installModule(moduleId, position) {
     }
 
     const uid = `${moduleId}#${++instanceSeq}`;
-    const mesh = createModuleMesh(moduleId, mod, position, n);
+    const placed = placeModule(uid, moduleId, mod, position, snap);
+    if (!placed) return;
+    const mesh = placed.mesh;
     mesh.userData.uid = uid;
     mesh.traverse(o => {
         if (o.isMesh) uidByObject.set(o.uuid, uid);
@@ -576,6 +551,8 @@ function installModule(moduleId, position) {
     moduleMeshes[uid] = mesh;
     installedModules.push(moduleId);
     animateAttach(mesh);
+    requestFit();
+    setTimeout(requestFit, 500);        // когда модуль «вырос» до полного размера, камера подстраивается ещё раз
     refreshWarehouseBadges();
     updateTelemetry();
 }
@@ -588,8 +565,10 @@ function removeModuleByUid(uid) {
     mesh.traverse(o => uidByObject.delete(o.uuid));
     disposeObject(mesh);
     delete moduleMeshes[uid];
+    releaseModuleSlot(uid);              // точка крепления свободна: следующий модуль встанет на её место
     const idx = installedModules.indexOf(id);
     if (idx >= 0) installedModules.splice(idx, 1);
+    requestFit();
     refreshWarehouseBadges();
     updateTelemetry();
 }
@@ -605,292 +584,8 @@ function toast(msg) {
 }
 
 // ============================================================
-//  3D МОДЕЛИ МОДУЛЕЙ
+//  3D МОДЕЛИ МОДУЛЕЙ — см. models3d.js (buildModuleModel / placeModule)
 // ============================================================
-function createModuleMesh(moduleId, mod, position, instanceIndex) {
-    const group = new THREE.Group();
-
-    // === СОЛНЕЧНАЯ ПАНЕЛЬ ===
-    if (moduleId.includes('panel')) {
-        const boomLen = 1.8;
-        const boom = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.03, 0.03, boomLen, 8),
-            new THREE.MeshStandardMaterial({color: 0xdddddd, metalness: 0.85, roughness: 0.15})
-        );
-        boom.rotation.z = Math.PI / 2;
-        boom.position.set(boomLen / 2, 0, 0);
-        group.add(boom);
-
-        const joint = new THREE.Mesh(
-            new THREE.SphereGeometry(0.06, 16, 16),
-            new THREE.MeshStandardMaterial({color: 0xaaaaaa, metalness: 0.95, roughness: 0.05})
-        );
-        group.add(joint);
-
-        const panelGroup = new THREE.Group();
-        panelGroup.position.set(boomLen + 0.08, 0, 0);
-        panelGroup.rotation.y = -Math.PI / 2;
-
-        const frame = new THREE.Mesh(
-            new THREE.BoxGeometry(0.08, 3.2, 2.0),
-            new THREE.MeshStandardMaterial({
-                color: 0xffffff,
-                metalness: 0.6,
-                roughness: 0.25,
-                emissive: 0x222222,
-                emissiveIntensity: 0.3
-            })
-        );
-        panelGroup.add(frame);
-
-        const glass = new THREE.Mesh(
-            new THREE.BoxGeometry(0.09, 3.0, 1.8),
-            new THREE.MeshStandardMaterial({
-                color: 0x3388ff,
-                metalness: 0.7,
-                roughness: 0.1,
-                emissive: 0x1144aa,
-                emissiveIntensity: 0.5
-            })
-        );
-        panelGroup.add(glass);
-
-        const rows = 8, cols = 5;
-        const cH = 3.0 / rows - 0.06, cW = 1.8 / cols - 0.06;
-        for (let i = 0; i < rows; i++) {
-            for (let j = 0; j < cols; j++) {
-                const cell = new THREE.Mesh(
-                    new THREE.BoxGeometry(0.1, cH, cW),
-                    new THREE.MeshStandardMaterial({
-                        color: 0x4499ff,
-                        metalness: 0.75,
-                        roughness: 0.1,
-                        emissive: 0x1155cc,
-                        emissiveIntensity: 0.4
-                    })
-                );
-                cell.position.set(0, -1.35 + i * (cH + 0.06) + cH / 2, -0.78 + j * (cW + 0.06) + cW / 2);
-                panelGroup.add(cell);
-            }
-        }
-        for (let i = 0; i <= rows; i++) {
-            const line = new THREE.Mesh(
-                new THREE.BoxGeometry(0.1, 0.015, 1.8),
-                new THREE.MeshStandardMaterial({
-                    color: 0xffffff,
-                    metalness: 0.95,
-                    roughness: 0.05,
-                    emissive: 0x444444,
-                    emissiveIntensity: 0.3
-                })
-            );
-            line.position.set(0, -1.5 + i * (3.0 / rows), 0);
-            panelGroup.add(line);
-        }
-        for (let j = 0; j <= cols; j++) {
-            const line = new THREE.Mesh(
-                new THREE.BoxGeometry(0.1, 3.0, 0.015),
-                new THREE.MeshStandardMaterial({
-                    color: 0xffffff,
-                    metalness: 0.95,
-                    roughness: 0.05,
-                    emissive: 0x444444,
-                    emissiveIntensity: 0.3
-                })
-            );
-            line.position.set(0, 0, -0.9 + j * (1.8 / cols));
-            panelGroup.add(line);
-        }
-        group.add(panelGroup);
-
-        // РАСКЛАДКА ПАНЕЛЕЙ ПО АЗИМУТУ
-// Цилиндр (4 панели) — каждые 90°, CubeSat и Сфера (2 панели) — каждые 180°
-        const maxPanels = currentSatelliteType === 'cylindrical' ? 4 : 2;
-        const angleStep = (2 * Math.PI) / maxPanels;
-        const angle = instanceIndex * angleStep;
-        const radius = currentSatelliteType === 'cylindrical' ? 1.9 : 1.2;
-        group.position.set(Math.cos(angle) * radius, position.y || 0, Math.sin(angle) * radius);
-        group.rotation.y = -angle;
-    }
-    // === АНТЕННЫ / S-BAND / GPS / STARTRACKER / ДИПОЛЬ ===
-    else if (moduleId.includes('antenna') || moduleId.includes('sband') ||
-        moduleId.includes('uhf') || moduleId.includes('gps') ||
-        moduleId.includes('startracker') || moduleId.includes('transmitter') ||
-        moduleId.includes('dipole')) {
-        const pole = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.025, 0.025, 0.8, 8),
-            new THREE.MeshStandardMaterial({color: 0x888888, metalness: 0.95, roughness: 0.05})
-        );
-        group.add(pole);
-        if (moduleId.includes('antenna') || moduleId.includes('sband') || moduleId.includes('dipole')) {
-            const dish = new THREE.Mesh(
-                new THREE.SphereGeometry(0.18, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2),
-                new THREE.MeshStandardMaterial({
-                    color: 0xcccccc,
-                    metalness: 0.9,
-                    roughness: 0.1,
-                    side: THREE.DoubleSide
-                })
-            );
-            dish.position.set(0, 0.4, 0);
-            dish.rotation.x = Math.PI;
-            group.add(dish);
-            const center = new THREE.Mesh(
-                new THREE.SphereGeometry(0.04, 8, 8),
-                new THREE.MeshStandardMaterial({color: 0xff6600, metalness: 0.5, roughness: 0.3})
-            );
-            center.position.set(0, 0.4, 0);
-            group.add(center);
-        }
-        const off = instanceIndex * 0.25;
-        group.position.set(position.x * 0.3, 1.2 + off, position.z * 0.3);
-    }
-    // === КАМЕРЫ / СПЕКТРОМЕТРЫ / ДЕТЕКТОРЫ / РАДИОМЕТРЫ ===
-    else if (moduleId.includes('camera') || moduleId.includes('spectrometer') ||
-        moduleId.includes('detector') || moduleId.includes('radiometer')) {
-        const body = new THREE.Mesh(
-            new THREE.BoxGeometry(0.28, 0.28, 0.38),
-            new THREE.MeshStandardMaterial({color: 0x2a2a2a, metalness: 0.7, roughness: 0.3})
-        );
-        group.add(body);
-        const lens = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.1, 0.1, 0.08, 16),
-            new THREE.MeshStandardMaterial({color: 0x0066cc, metalness: 0.5, roughness: 0.1, emissive: 0x001133})
-        );
-        lens.rotation.x = Math.PI / 2;
-        lens.position.set(0, 0, 0.23);
-        group.add(lens);
-        const ring = new THREE.Mesh(
-            new THREE.TorusGeometry(0.1, 0.015, 8, 16),
-            new THREE.MeshStandardMaterial({color: 0x888888, metalness: 0.9, roughness: 0.1})
-        );
-        ring.position.set(0, 0, 0.23);
-        group.add(ring);
-        group.position.set(0.5, 0.5 - instanceIndex * 0.3, 0.5);
-    }
-    // === ДВИГАТЕЛИ / КАТУШКИ / СТАБИЛИЗАТОРЫ ===
-    else if (moduleId.includes('engine') || moduleId.includes('coil') || moduleId.includes('spin')) {
-        const body = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.5, 0.55, 1.2, 32),
-            new THREE.MeshStandardMaterial({
-                color: moduleId.includes('ion') ? 0x4488cc : (moduleId.includes('resisto') ? 0x884422 : 0x888888),
-                metalness: 0.85, roughness: 0.2
-            })
-        );
-        group.add(body);
-        const flange = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.6, 0.6, 0.15, 32),
-            new THREE.MeshStandardMaterial({color: 0xaaaaaa, metalness: 0.9, roughness: 0.1})
-        );
-        flange.position.y = 0.65;
-        group.add(flange);
-        const nozzle = new THREE.Mesh(
-            new THREE.ConeGeometry(0.7, 1.0, 32),
-            new THREE.MeshStandardMaterial({color: 0x444444, metalness: 0.9, roughness: 0.1})
-        );
-        nozzle.position.y = -1.1;
-        nozzle.rotation.x = Math.PI;
-        group.add(nozzle);
-        const inner = new THREE.Mesh(
-            new THREE.ConeGeometry(0.6, 0.8, 32),
-            new THREE.MeshStandardMaterial({color: 0x222222, metalness: 0.95, roughness: 0.05})
-        );
-        inner.position.y = -1.05;
-        inner.rotation.x = Math.PI;
-        group.add(inner);
-        for (let i = 0; i < 6; i++) {
-            const r = new THREE.Mesh(
-                new THREE.TorusGeometry(0.52 + i * 0.02, 0.03, 8, 32),
-                new THREE.MeshStandardMaterial({color: 0xaaaaaa, metalness: 0.9, roughness: 0.1})
-            );
-            r.position.y = -0.3 + i * 0.2;
-            r.rotation.x = Math.PI / 2;
-            group.add(r);
-        }
-        for (let i = 0; i < 8; i++) {
-            const tube = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.04, 0.04, 1.2, 8),
-                new THREE.MeshStandardMaterial({color: 0xff4400, metalness: 0.7, roughness: 0.3})
-            );
-            const a = (i / 8) * Math.PI * 2;
-            tube.position.set(Math.cos(a) * 0.55, 0, Math.sin(a) * 0.55);
-            group.add(tube);
-        }
-        for (let i = 0; i < 8; i++) {
-            const bolt = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.04, 0.04, 0.1, 8),
-                new THREE.MeshStandardMaterial({color: 0x666666, metalness: 0.9, roughness: 0.1})
-            );
-            const a = (i / 8) * Math.PI * 2;
-            bolt.position.set(Math.cos(a) * 0.5, 0.7, Math.sin(a) * 0.5);
-            group.add(bolt);
-        }
-        group.position.set(0, -1.7, 0);
-    }
-    // === РАДИАТОРЫ ===
-    else if (moduleId.includes('radiator')) {
-        const panel = new THREE.Mesh(
-            new THREE.BoxGeometry(0.15, 2.0, 1.2),
-            new THREE.MeshStandardMaterial({color: 0xcccccc, metalness: 0.7, roughness: 0.3})
-        );
-        group.add(panel);
-        for (let i = 0; i < 10; i++) {
-            const tube = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.025, 0.025, 2.0, 8),
-                new THREE.MeshStandardMaterial({color: 0x888888, metalness: 0.9, roughness: 0.1})
-            );
-            tube.position.set(0.08, 0, -0.5 + i * 0.11);
-            group.add(tube);
-        }
-        const strut = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.05, 0.05, 0.8, 8),
-            new THREE.MeshStandardMaterial({color: 0xffffff, metalness: 0.6, roughness: 0.3})
-        );
-        strut.position.set(0.5, 0, 0);
-        strut.rotation.z = Math.PI / 2;
-        group.add(strut);
-        const angle = instanceIndex * Math.PI / 2 + Math.PI / 4;
-        const radius = 1.5;
-        group.position.set(Math.cos(angle) * radius, position.y || 0, Math.sin(angle) * radius);
-        group.rotation.y = -angle;
-    }
-    // === АККУМУЛЯТОРЫ / PDU / ДАТЧИКИ / ПРОЧЕЕ ===
-    else {
-        const box = new THREE.Mesh(
-            new THREE.BoxGeometry(0.38, 0.38, 0.38),
-            new THREE.MeshStandardMaterial({
-                color: moduleId.includes('battery') ? 0x00aa00 :
-                    moduleId.includes('pdu') ? 0xffaa00 :
-                        (moduleId.includes('sensor') || moduleId.includes('therm') || moduleId.includes('dosimeter')) ? 0x00aaff :
-                            (moduleId.includes('gyro') || moduleId.includes('flywheel') || moduleId.includes('mag')) ? 0xaa00ff :
-                                0x666666,
-                metalness: 0.6, roughness: 0.4
-            })
-        );
-        group.add(box);
-        const ind = new THREE.Mesh(
-            new THREE.SphereGeometry(0.04, 8, 8),
-            new THREE.MeshStandardMaterial({color: 0x00ff00, emissive: 0x00ff00, emissiveIntensity: 0.5})
-        );
-        ind.position.set(0.13, 0.13, 0.2);
-        group.add(ind);
-        const conMat = new THREE.MeshStandardMaterial({color: 0x888888, metalness: 0.9, roughness: 0.1});
-        for (let i = 0; i < 2; i++) {
-            const con = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.08, 8), conMat);
-            con.position.set(-0.08 + i * 0.16, -0.2, 0);
-            con.rotation.x = Math.PI / 2;
-            group.add(con);
-        }
-        // Стопка по Y в зависимости от номера экземпляра
-        group.position.set(
-            (Math.random() - 0.5) * 0.8,
-            (Math.random() - 0.5) * 1.2 - instanceIndex * 0.25,
-            (Math.random() - 0.5) * 0.6
-        );
-    }
-
-    return group;
-}
 
 function animateAttach(mesh) {
     const orig = mesh.scale.clone();
@@ -1258,6 +953,10 @@ async function launchSatellite() {
 //  Неудача: прежний компактный экран с кнопкой «Вернуться к сборке».
 // ============================================================
 const fmt = (x, d = 1) => (Math.round(x * 10 ** d) / 10 ** d).toLocaleString('ru-RU');
+// «запас 998%» читается странно: большой запас называем словами
+const marginText = pct => pct >= 200 ? 'с большим запасом' : `запас ${fmt(pct, 0)}%`;
+// Период, как и в телеметрии: от 2 часов показываем в часах
+const periodText = min => min >= 120 ? `${fmt(min / 60)} ч` : `${fmt(min)} мин`;
 const CLASS_RU = {cubesat: 'CubeSat', cylindrical: 'цилиндр', spherical: 'шар'};
 const SATELLITE_IMG_DIR = 'img/satellites/';   // схемы реальных спутников: <id>.svg
 
@@ -1279,10 +978,10 @@ function renderKpis(data) {
     const rows = [
         ['🌍 Орбита', selectedOrbit, `${fmt(orbitPresets[selectedOrbit].height / 1000, 0)} км`],
         ['⚖️ Масса', `${fmt(data.mass)} кг`, d.fuel_mass > 0 ? `сухая ${fmt(dry)} + топливо ${fmt(d.fuel_mass)}` : 'без топлива'],
-        ['⚡ Баланс', `${data.energy >= 0 ? '+' : ''}${fmt(data.energy)} Вт`, `запас ${fmt(d.margin_pct || 0, 0)}%`, true],
+        ['⚡ Баланс', `${data.energy >= 0 ? '+' : ''}${fmt(data.energy)} Вт`, marginText(d.margin_pct || 0), true],
         ['☀️ Генерация', `${fmt(d.power_avg)} Вт`, 'средняя за виток'],
         ['🚀 Скорость', `${fmt(d.velocity, 2)} км/с`, ''],
-        ['⏱️ Период', `${fmt(d.period)} мин`, ''],
+        ['⏱️ Период', periodText(d.period), ''],
         ['🌑 Тень', `${fmt(d.eclipse_min, 0)} мин`, 'за виток без Солнца'],
         ['🔋 Батарея', `${fmt(d.battery_wh, 0)} Вт·ч`, `нужно ${fmt(d.battery_need_wh)} Вт·ч`, true]
     ];
@@ -1386,6 +1085,174 @@ function renderAnalog(a, data) {
     setText('analogAlt', alt ? 'Ещё похожи: ' + alt : '');
 }
 
+// ============================================================
+//  ЭКРАН ОТКАЗА: эмблема, причина человеческим языком, цифры и совет
+//  Сервер присылает причину одной строкой (message), поэтому тип отказа
+//  определяем по её началу; незнакомый текст показываем как есть.
+// ============================================================
+const FAIL_EMBLEMS = (() => {
+    const wrap = glyph => '<svg viewBox="0 0 120 120" width="100%" height="100%">' +
+        '<circle class="fe-ring" cx="60" cy="60" r="54" fill="none" stroke="#ff4d6d" stroke-width="1.6" stroke-dasharray="4 7"/>' +
+        '<circle cx="60" cy="60" r="44" fill="#140c1c" stroke="#ff4d6d" stroke-width="2"/>' + glyph + '</svg>';
+    return {
+        energy: wrap('<path d="M66 28 L45 66 H59 L53 94 L77 52 H62 Z" fill="#ffc933" stroke="#fff3b0" stroke-width="2" stroke-linejoin="round"/>' +
+            '<line x1="34" y1="34" x2="86" y2="86" stroke="#ff4d6d" stroke-width="6" stroke-linecap="round"/>'),
+        battery: wrap('<rect x="28" y="46" width="52" height="30" rx="5" fill="none" stroke="#7fe9ff" stroke-width="3"/>' +
+            '<rect x="80" y="55" width="6" height="12" rx="2" fill="#7fe9ff"/>' +
+            '<rect x="33" y="51" width="9" height="20" rx="2" fill="#ff4d6d"/>' +
+            '<path d="M82 24 a14 14 0 1 0 12 22 a11 11 0 0 1 -12 -22 z" fill="#b9c6ff"/>'),
+        mass: wrap('<line x1="60" y1="30" x2="60" y2="88" stroke="#c9d6e8" stroke-width="3"/><rect x="44" y="86" width="32" height="6" rx="2" fill="#c9d6e8"/>' +
+            '<line x1="34" y1="42" x2="86" y2="54" stroke="#c9d6e8" stroke-width="3.5" stroke-linecap="round"/>' +
+            '<path d="M24 58 L44 58 L40 70 L28 70 Z" fill="none" stroke="#7fe9ff" stroke-width="2.4" stroke-linejoin="round"/>' +
+            '<path d="M76 70 L96 70 L92 82 L80 82 Z" fill="none" stroke="#ff4d6d" stroke-width="2.4" stroke-linejoin="round"/>' +
+            '<rect x="79" y="58" width="14" height="12" rx="2" fill="#ff4d6d"/>'),
+        antenna: wrap('<g transform="rotate(-24 54 62)"><line x1="54" y1="68" x2="54" y2="92" stroke="#c9d6e8" stroke-width="3.4"/>' +
+            '<rect x="44" y="90" width="20" height="5" rx="2" fill="#8f9db3"/>' +
+            '<path d="M28 48 Q54 86 80 48 Z" fill="#dde4ee" stroke="#9fb0c8" stroke-width="1.2"/><ellipse cx="54" cy="48" rx="26" ry="7.5" fill="#f3f6fb" stroke="#9fb0c8" stroke-width="1.2"/>' +
+            '<line x1="54" y1="48" x2="54" y2="26" stroke="#c9d6e8" stroke-width="2.4"/><circle cx="54" cy="24" r="4.4" fill="#ff8a3d"/></g>' +
+            '<path d="M84 30 a26 26 0 0 1 10 20" fill="none" stroke="#ff4d6d" stroke-width="3" stroke-linecap="round" stroke-dasharray="3 5"/>' +
+            '<line x1="80" y1="70" x2="96" y2="86" stroke="#ff4d6d" stroke-width="5.5" stroke-linecap="round"/><line x1="96" y1="70" x2="80" y2="86" stroke="#ff4d6d" stroke-width="5.5" stroke-linecap="round"/>'),
+        missing: wrap('<rect x="30" y="30" width="26" height="26" rx="4" fill="#2f6fd6" stroke="#9cc0ff" stroke-width="2"/>' +
+            '<rect x="64" y="30" width="26" height="26" rx="4" fill="#00c46e" stroke="#7dffc0" stroke-width="2"/>' +
+            '<rect x="30" y="64" width="26" height="26" rx="4" fill="#f2c94c" stroke="#fff0a8" stroke-width="2"/>' +
+            '<rect x="64" y="64" width="26" height="26" rx="4" fill="none" stroke="#ff4d6d" stroke-width="3" stroke-dasharray="5 4"/>' +
+            '<text x="77" y="84" text-anchor="middle" font-family="Exo 2, sans-serif" font-weight="800" font-size="20" fill="#ff4d6d">?</text>'),
+        offline: wrap('<rect x="26" y="52" width="26" height="16" rx="4" fill="#c9d6e8"/><line x1="52" y1="57" x2="62" y2="57" stroke="#c9d6e8" stroke-width="3.4" stroke-linecap="round"/>' +
+            '<line x1="52" y1="63" x2="62" y2="63" stroke="#c9d6e8" stroke-width="3.4" stroke-linecap="round"/>' +
+            '<rect x="74" y="50" width="20" height="20" rx="4" fill="none" stroke="#7fe9ff" stroke-width="3"/>' +
+            '<circle cx="82" cy="57" r="2" fill="#7fe9ff"/><circle cx="82" cy="63" r="2" fill="#7fe9ff"/>' +
+            '<path d="M64 40 L60 49 L67 49 L62 58" fill="none" stroke="#ff4d6d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'),
+        generic: wrap('<path d="M60 32 L90 86 H30 Z" fill="none" stroke="#ffc933" stroke-width="4" stroke-linejoin="round"/>' +
+            '<line x1="60" y1="52" x2="60" y2="70" stroke="#ffc933" stroke-width="5" stroke-linecap="round"/><circle cx="60" cy="79" r="3" fill="#ffc933"/>')
+    };
+})();
+
+// Число из текста сервера: «1 481,5» → 1481.5
+const parseRuNum = s => parseFloat(String(s).replace(/[\s  ]/g, '').replace(',', '.'));
+
+// Режет список по запятым, но не внутри скобок: «антенна, прибор (камера, датчик)» → 2 пункта
+function splitTopLevel(str) {
+    const out = [];
+    let depth = 0, cur = '';
+    for (const ch of str) {
+        if (ch === '(') depth++;
+        if (ch === ')') depth = Math.max(0, depth - 1);
+        if (ch === ',' && depth === 0) { out.push(cur.trim()); cur = ''; } else cur += ch;
+    }
+    if (cur.trim()) out.push(cur.trim());
+    return out;
+}
+
+function describeFailure(data) {
+    const raw = String(data.message || '').replace(/^[^\p{L}\p{N}«"(]+/u, '').trim();
+    const d = {kind: 'generic', title: 'Запуск невозможен', lead: raw || 'Сервер не подтвердил запуск.', items: [], meters: [],
+        hint: 'Вернитесь к сборке и посмотрите чек-лист готовности справа: он подскажет, чего не хватает.'};
+    let m;
+
+    if (data.unavailable) {
+        Object.assign(d, {kind: 'offline', title: 'Нет связи с сервером',
+            lead: 'Сервер расчёта не ответил, поэтому запуск не подтверждён. Сама сборка сохранена.',
+            hint: 'Подождите минуту, вернитесь к сборке и нажмите «Запустить» ещё раз.'});
+    } else if (/Недостаточно энергии/i.test(raw)) {
+        Object.assign(d, {kind: 'energy', title: 'Не хватает энергии',
+            lead: 'Солнечные панели вырабатывают меньше энергии, чем тратит спутник, — на орбите он быстро «сядет».',
+            hint: 'Добавьте солнечные панели или снимите самых прожорливых потребителей: двигатель, камеру, радиомодуль.'});
+        if ((m = raw.match(/генерация\s+(.+?)\s+Вт\s*<\s*потребление\s+(.+?)\s+Вт/i))) {
+            d.meters = [{label: 'Вырабатывают панели', value: parseRuNum(m[1]), unit: 'Вт', tone: 'good'},
+                {label: 'Тратит спутник', value: parseRuNum(m[2]), unit: 'Вт', tone: 'bad'}];
+        }
+    } else if (/Батареи не хватит/i.test(raw)) {
+        Object.assign(d, {kind: 'battery', title: 'Батарея не переживёт тень',
+            lead: 'Когда Земля закрывает Солнце, панели не работают и спутник живёт только на заряде аккумулятора. Его не хватит.',
+            hint: 'Добавьте аккумулятор или уберите потребителей — тогда заряда хватит до выхода на свет.'});
+        if ((m = raw.match(/спутник\s+(.+?)\s+мин за виток/i))) {
+            d.lead = `Каждый виток спутник ${m[1]} мин летит в тени Земли. Панели в это время молчат — он живёт на заряде аккумулятора, а его не хватает.`;
+        }
+        if ((m = raw.match(/Нужно\s+(.+?)\s+Вт·ч.*?установлено\s+(.+?)\s+Вт·ч/i))) {
+            d.meters = [{label: 'Нужно на тень', value: parseRuNum(m[1]), unit: 'Вт·ч', tone: 'warn'},
+                {label: 'Установлено', value: parseRuNum(m[2]), unit: 'Вт·ч', tone: 'bad'}];
+        }
+    } else if (/Превышена макс\. масса|Масса с топливом/i.test(raw)) {
+        Object.assign(d, {kind: 'mass', title: 'Спутник перегружен',
+            lead: 'Спутник тяжелее, чем способна выдержать конструкция этого типа.',
+            hint: 'Снимите самые тяжёлые модули (большие батареи, двигатели) или соберите спутник другого типа.'});
+        const limit = (raw.match(/\((\d+(?:[.,]\d+)?)\s*кг\)/) || raw.match(/—\s*(\d+(?:[.,]\d+)?)\s*кг/) || [])[1];
+        const wet = (raw.match(/Масса с топливом\s+(.+?)\s+кг/i) || [])[1];
+        const mass = wet ? parseRuNum(wet) : data.mass;
+        if (limit && typeof mass === 'number') {
+            d.meters = [{label: wet ? 'Масса с топливом' : 'Масса спутника', value: mass, unit: 'кг', tone: 'bad'},
+                {label: 'Предел для этого типа', value: parseRuNum(limit), unit: 'кг', tone: 'good'}];
+        }
+    } else if (/требует Антенну/i.test(raw)) {
+        const why = /Приёмопередатчик/i.test(raw) ? 'Приёмопередатчик не может работать без антенны.'
+            : /Камера/i.test(raw) ? 'Камера снимает, но без антенны не сможет передать снимки на Землю.'
+                : 'Радиомодему нужна антенна: без неё сигналу некуда уходить.';
+        Object.assign(d, {kind: 'antenna', title: 'Нет антенны', lead: why,
+            hint: 'Установите антенну связи — она в категории «Связь» на складе.'});
+    } else if (/не хватает:/i.test(raw)) {
+        const orbit = (raw.match(/орбиты\s+(\S+)\s+не хватает/i) || [])[1];
+        Object.assign(d, {kind: 'missing', title: orbit ? `Не хватает модулей для ${orbit}` : 'Не хватает модулей',
+            lead: 'Для выхода на эту орбиту нужны обязательные системы. Пока не установлено:',
+            items: splitTopLevel(raw.split(/не хватает:/i)[1].replace(/!\s*$/, '').trim()),
+            hint: 'Возьмите недостающее на складе: у каждого модуля есть кнопка «!» с описанием. Чек-лист готовности на экране сборки покажет, что ещё осталось.'});
+    }
+    return d;
+}
+
+function renderFailure(data) {
+    const d = describeFailure(data);
+    document.getElementById('failEmblem').innerHTML = FAIL_EMBLEMS[d.kind] || FAIL_EMBLEMS.generic;   // статичная разметка из кода, не из ответа сервера
+    setText('failTitle', d.title);
+    setText('failLead', d.lead);
+    setText('failHint', d.hint);
+
+    const missing = document.getElementById('failMissing');
+    missing.hidden = !d.items.length;
+    missing.replaceChildren(...d.items.map(t => {
+        const li = document.createElement('li');
+        li.textContent = t;
+        return li;
+    }));
+
+    const meters = document.getElementById('failMeters');
+    meters.hidden = !d.meters.length;
+    const top = Math.max(...d.meters.map(x => x.value), 1);
+    meters.replaceChildren(...d.meters.map(x => {
+        const row = document.createElement('div');
+        row.className = 'fail-meter ' + x.tone;
+        const head = document.createElement('div');
+        head.className = 'fail-meter-head';
+        const name = document.createElement('span');
+        name.textContent = x.label;
+        const val = document.createElement('b');
+        val.textContent = `${fmt(x.value, x.value < 10 ? 1 : 0)} ${x.unit}`;
+        head.append(name, val);
+        const bar = document.createElement('div');
+        bar.className = 'fail-meter-bar';
+        const fill = document.createElement('i');
+        fill.style.width = '0';
+        bar.appendChild(fill);
+        row.append(head, bar);
+        requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = Math.max(4, x.value / top * 100) + '%'; }));
+        return row;
+    }));
+
+    // Масса и баланс есть только в ответе сервера — не выдумываем их, если сервера нет
+    const facts = [['Орбита', selectedOrbit]];
+    if (typeof data.mass === 'number' && data.mass > 0) facts.push(['Масса', `${fmt(data.mass)} кг`]);
+    if (typeof data.energy === 'number' && !data.unavailable && data.mass > 0) facts.push(['Баланс', `${data.energy >= 0 ? '+' : ''}${fmt(data.energy)} Вт`]);
+    document.getElementById('failFacts').replaceChildren(...facts.map(([k, v]) => {
+        const chip = document.createElement('div');
+        chip.className = 'fail-fact';
+        const label = document.createElement('span');
+        label.textContent = k;
+        const value = document.createElement('b');
+        value.textContent = v;
+        chip.append(label, value);
+        return chip;
+    }));
+}
+
 function showResult(data) {
     setTimeout(() => {
         const box = document.getElementById('launchResult');
@@ -1395,39 +1262,27 @@ function showResult(data) {
         screen.classList.add('has-result');
         screen.scrollTop = 0;
         box.classList.toggle('is-success', !!data.success);
-
-        const title = document.getElementById('resultTitle');
-        title.textContent = data.success ? '🎉 Успешный запуск!' :
-            (data.unavailable ? '🔌 Сервер недоступен' : '❌ Запуск невозможен');
-        title.style.color = data.success ? '#00ff88' : '#ff4444';
-        // Переносы строк показывает CSS (white-space: pre-line) — HTML из ответа не вставляем
-        setText('resultMessage', (data.message || '') +
-            (data.errors ? '\n' + data.errors.map(e => '• ' + e).join('\n') : ''));
-
-        document.getElementById('resultModules').hidden = !data.success;
-        document.getElementById('backToBuildBtn').hidden = !!data.success;
+        box.classList.toggle('is-fail', !data.success);
+        // Успех — итог и реальный аналог; отказ — отдельная панель с причиной
+        document.getElementById('resultGrid').hidden = !data.success;
+        document.getElementById('failPanel').hidden = !!data.success;
 
         if (data.success) {
+            const title = document.getElementById('resultTitle');
+            title.textContent = '🎉 Успешный запуск!';
+            title.style.color = '#00ff88';
+            // Переносы строк показывает CSS (white-space: pre-line) — HTML из ответа не вставляем
+            setText('resultMessage', data.message || '');
+            document.getElementById('resultModules').hidden = false;
+            document.getElementById('backToBuildBtn').hidden = true;
             renderKpis(data);
             renderModules();
             renderAnalog(data.analog, data);
         } else {
-            document.getElementById('resultAnalog').hidden = true;
-            // Масса и баланс есть только в ответе сервера — не выдумываем их при его отсутствии
-            const rows = [['🌍 Орбита', selectedOrbit]];
-            if (typeof data.mass === 'number') rows.push(['⚖️ Масса', data.mass + ' кг']);
-            if (typeof data.energy === 'number') rows.push(['⚡ Баланс', data.energy + ' Вт']);
-            document.getElementById('resultStats').replaceChildren(...rows.map(([k, v]) => {
-                const div = document.createElement('div');
-                const strong = document.createElement('strong');
-                strong.textContent = v;
-                div.append(k + ': ', strong);
-                return div;
-            }));
+            renderFailure(data);
         }
     }, 1000);
 }
-
 function returnToAssemblyAfterFailure() {
     LaunchScene.stop();
     document.getElementById('launchScreen').style.display = 'none';
