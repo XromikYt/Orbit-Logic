@@ -248,7 +248,7 @@
         "zone": "side",
         "icon": "☀️",
         "role": "solar",
-        "image": "img/modules/solar-panel.svg",
+        "image": "img/modules/panel_small.svg",
         "description": "Небольшая раскладная солнечная панель из фотоэлементов. На кубсатах панели обычно наклеены прямо на грани корпуса или раскрываются «крыльями» после отделения от ракеты. Главный источник энергии: чем больше площадь, тем выше генерация."
       },
       "battery_li": {
@@ -263,7 +263,7 @@
         "zone": "body",
         "icon": "🔋",
         "role": "battery",
-        "image": "img/modules/battery.svg",
+        "image": "img/modules/battery_li.svg",
         "description": "Литий-ионный аккумулятор — такие же элементы, как в телефонах, но проверенные на вакуум и перепады температур. Копит энергию на свету и питает спутник, пока тот в тени Земли."
       },
       "pdu_mini": {
@@ -278,7 +278,7 @@
         "zone": "body",
         "icon": "⚡",
         "role": "pdu",
-        "image": "img/modules/pdu.svg",
+        "image": "img/modules/pdu_mini.svg",
         "description": "Блок распределения питания (PDU — Power Distribution Unit). Принимает энергию от панелей и аккумулятора, раздаёт её остальным модулям и отключает тот, где случилось короткое замыкание."
       },
       "antenna_uhf": {
@@ -293,7 +293,7 @@
         "zone": "top",
         "icon": "📡",
         "role": "antenna",
-        "image": "img/modules/antenna-tape.svg",
+        "image": "img/modules/antenna_uhf.svg",
         "description": "Антенна дециметрового диапазона (UHF) из рулетной ленты: при запуске она свёрнута, а в космосе распрямляется сама. Через неё спутник получает команды с Земли и передаёт данные."
       },
       "gps_mod": {
@@ -308,7 +308,7 @@
         "zone": "top",
         "icon": "📍",
         "role": "nav",
-        "image": "img/modules/gps.svg",
+        "image": "img/modules/gps_mod.svg",
         "description": "Приёмник сигналов спутников GPS/ГЛОНАСС. Позволяет кубсату самому знать своё положение и точное время, не дожидаясь измерений с Земли."
       },
       "radio_lora": {
@@ -323,7 +323,7 @@
         "zone": "top",
         "icon": "📻",
         "role": "radio",
-        "image": "img/modules/radio.svg",
+        "image": "img/modules/radio_lora.svg",
         "description": "Радиомодуль LoRa — экономичная связь на большие расстояния при очень малой мощности. Подходит для передачи коротких сообщений и телеметрии; работает только вместе с антенной.",
         "requires": [
           "antenna"
@@ -341,7 +341,7 @@
         "zone": "front",
         "icon": "📷",
         "role": "camera",
-        "image": "img/modules/camera.svg",
+        "image": "img/modules/camera_cmos.svg",
         "description": "Компактная камера на КМОП-матрице, как в смартфоне. Студенческие кубсаты снимают ею Землю и звёзды. Без антенны снимки не передать на Землю.",
         "requires": [
           "antenna"
@@ -359,7 +359,7 @@
         "zone": "body",
         "icon": "🌡️",
         "role": "sensor",
-        "image": "img/modules/thermometer.svg",
+        "image": "img/modules/temp_sensor.svg",
         "description": "Датчик температуры. На орбите корпус то нагревается на Солнце, то остывает в тени, поэтому температуру электроники нужно постоянно контролировать."
       },
       "magnetometer": {
@@ -389,7 +389,7 @@
         "zone": "side",
         "icon": "🔆",
         "role": "orient",
-        "image": "img/modules/sun-sensor.svg",
+        "image": "img/modules/solar_sensor.svg",
         "description": "Датчик направления на Солнце. Помогает определить ориентацию и развернуть солнечные панели к свету."
       },
       "gyroscope": {
@@ -419,7 +419,7 @@
         "zone": "body",
         "icon": "🧲",
         "role": "orient",
-        "image": "img/modules/mag-coil.svg",
+        "image": "img/modules/mag_coil.svg",
         "description": "Магнитная катушка (магнитоторкер). Ток в ней создаёт магнитное поле, которое «упирается» в поле Земли и поворачивает спутник без топлива. Популярное решение для кубсатов."
       },
       "thermal": {
@@ -449,7 +449,7 @@
         "zone": "bottom",
         "icon": "🚀",
         "role": "engine",
-        "image": "img/modules/engine-ion.svg",
+        "image": "img/modules/engine_ion.svg",
         "description": "Миниатюрный ионный двигатель: разгоняет ионы электрическим полем. Тяга крошечная, зато топлива нужно очень мало (высокий удельный импульс). Расплата — большое потребление электроэнергии."
       }
     },
@@ -466,7 +466,7 @@
         "zone": "side",
         "icon": "☀️",
         "role": "solar",
-        "image": "img/modules/solar-panel.svg",
+        "image": "img/modules/panel_large.svg",
         "description": "Большая солнечная батарея-«крыло» для крупного спутника. Площадь в метры квадратные даёт сотни ватт. Такие панели раскрываются после выхода на орбиту и поворачиваются вслед за Солнцем."
       },
       "battery_nih2": {
@@ -481,7 +481,7 @@
         "zone": "body",
         "icon": "🔋",
         "role": "battery",
-        "image": "img/modules/battery-cells.svg",
+        "image": "img/modules/battery_nih2.svg",
         "description": "Никель-водородный аккумулятор: элементы в прочных «баллонах» под давлением водорода. Он выдерживает десятки тысяч циклов заряда, поэтому десятилетиями стоял на спутниках связи и на МКС."
       },
       "pdu_std": {
@@ -496,7 +496,7 @@
         "zone": "body",
         "icon": "⚡",
         "role": "pdu",
-        "image": "img/modules/pdu.svg",
+        "image": "img/modules/pdu_std.svg",
         "description": "Блок распределения питания крупного спутника: стабилизирует напряжение, раздаёт ток по линиям и защищает их предохранителями."
       },
       "antenna_comm": {
@@ -511,7 +511,7 @@
         "zone": "top",
         "icon": "📡",
         "role": "antenna",
-        "image": "img/modules/antenna-dish.svg",
+        "image": "img/modules/antenna_comm.svg",
         "description": "Направленная параболическая антенна. Собирает радиоволны в узкий луч, поэтому передаёт много данных на большие расстояния, но её нужно точно наводить на Землю."
       },
       "sband": {
@@ -544,7 +544,7 @@
         "zone": "top",
         "icon": "🛰️",
         "role": "radio",
-        "image": "img/modules/radio.svg",
+        "image": "img/modules/uhf.svg",
         "description": "Радиомодем УКВ-диапазонов (UHF/VHF). Простой и надёжный резервный канал связи: медленнее S-band, зато принимается даже небольшими наземными антеннами.",
         "requires": [
           "antenna"
@@ -577,7 +577,7 @@
         "zone": "front",
         "icon": "📷",
         "role": "camera",
-        "image": "img/modules/camera.svg",
+        "image": "img/modules/camera_hd.svg",
         "description": "Камера высокого разрешения для съёмки Земли. Снимки облаков, лесов и городов — одна из главных задач спутников наблюдения. Требует антенну для передачи изображений.",
         "requires": [
           "antenna"
@@ -595,7 +595,7 @@
         "zone": "front",
         "icon": "⚛️",
         "role": "sensor",
-        "image": "img/modules/particle.svg",
+        "image": "img/modules/particle_detector.svg",
         "description": "Детектор заряженных частиц, вроде счётчика Гейгера. Похожий прибор на Эксплорере-1 открыл радиационные пояса Ван Аллена, а приборы этого класса до сих пор следят за космической погодой."
       },
       "magnetometer_cyl": {
@@ -610,7 +610,7 @@
         "zone": "side",
         "icon": "🧲",
         "role": "sensor",
-        "image": "img/modules/magnetometer.svg",
+        "image": "img/modules/magnetometer_cyl.svg",
         "description": "Чувствительный научный магнитометр. Часто выносится на штанге подальше от корпуса, чтобы электроника спутника не искажала измерения магнитного поля Земли."
       },
       "radiometer_cyl": {
@@ -625,7 +625,7 @@
         "zone": "side",
         "icon": "📡",
         "role": "sensor",
-        "image": "img/modules/radiometer.svg",
+        "image": "img/modules/radiometer_cyl.svg",
         "description": "Радиометр измеряет мощность излучения в выбранном диапазоне, например микроволновом. По этим данным оценивают влажность, температуру и состав атмосферы."
       },
       "startracker": {
@@ -640,7 +640,7 @@
         "zone": "top",
         "icon": "🌟",
         "role": "orient",
-        "image": "img/modules/star-tracker.svg",
+        "image": "img/modules/startracker.svg",
         "description": "Звёздный датчик фотографирует небо и сравнивает рисунок звёзд с каталогом. Это самый точный способ узнать ориентацию спутника — с точностью до угловых секунд."
       },
       "gyro_large": {
@@ -655,7 +655,7 @@
         "zone": "body",
         "icon": "🌀",
         "role": "orient",
-        "image": "img/modules/gyroscope.svg",
+        "image": "img/modules/gyro_large.svg",
         "description": "Высокоточный гироскоп крупного спутника. Отслеживает малейшие повороты аппарата между измерениями звёздного датчика."
       },
       "flywheel": {
@@ -715,7 +715,7 @@
         "zone": "bottom",
         "icon": "🚀",
         "role": "engine",
-        "image": "img/modules/engine-chem.svg",
+        "image": "img/modules/engine_chem.svg",
         "description": "Химический ракетный двигатель: сжигает топливо и окислитель. Даёт большую тягу для быстрых манёвров, например перехода на высокую орбиту, но расходует много топлива."
       },
       "engine_ion": {
@@ -730,7 +730,7 @@
         "zone": "bottom",
         "icon": "🚀",
         "role": "engine",
-        "image": "img/modules/engine-ion.svg",
+        "image": "img/modules/engine_ion.svg",
         "description": "Крупный ионный двигатель: очень экономичный по топливу (удельный импульс в разы выше, чем у химического), но требует сотни ватт электроэнергии. Используется на межпланетных станциях и спутниках связи."
       }
     },
@@ -747,7 +747,7 @@
         "zone": "side",
         "icon": "☀️",
         "role": "solar",
-        "image": "img/modules/solar-flex.svg",
+        "image": "img/modules/panel_flex.svg",
         "description": "Гибкая солнечная панель на тонкой плёнке. Лёгкая, сворачивается в рулон при запуске и разворачивается на орбите."
       },
       "battery_agzn": {
@@ -762,7 +762,7 @@
         "zone": "body",
         "icon": "🔋",
         "role": "battery",
-        "image": "img/modules/battery.svg",
+        "image": "img/modules/battery_agzn.svg",
         "description": "Серебряно-цинковый аккумулятор — такие батареи питали первые спутники, включая Спутник-1. Много энергии на килограмм, но мало циклов перезарядки."
       },
       "pdu_sci": {
@@ -777,7 +777,7 @@
         "zone": "body",
         "icon": "⚡",
         "role": "pdu",
-        "image": "img/modules/pdu.svg",
+        "image": "img/modules/pdu_sci.svg",
         "description": "Блок питания научного спутника: раздаёт энергию приборам и следит, чтобы помехи от одного прибора не мешали измерениям другого."
       },
       "antenna_dipole": {
@@ -792,7 +792,7 @@
         "zone": "top",
         "icon": "📡",
         "role": "antenna",
-        "image": "img/modules/antenna-dipole.svg",
+        "image": "img/modules/antenna_dipole.svg",
         "description": "Дипольная антенна — два прямых проводника в разные стороны. Простая и всенаправленная; длинные штыревые антенны Спутника-1 работали по похожему принципу."
       },
       "transmitter_sci": {
@@ -807,7 +807,7 @@
         "zone": "body",
         "icon": "📻",
         "role": "radio",
-        "image": "img/modules/radio.svg",
+        "image": "img/modules/transmitter_sci.svg",
         "description": "Научный радиопередатчик отправляет на Землю результаты измерений. У первых спутников по изменению его сигнала заодно изучали ионосферу."
       },
       "particle_det": {
@@ -822,7 +822,7 @@
         "zone": "body",
         "icon": "⚛️",
         "role": "sensor",
-        "image": "img/modules/particle.svg",
+        "image": "img/modules/particle_det.svg",
         "description": "Детектор заряженных частиц, вроде счётчика Гейгера. Похожий прибор на Эксплорере-1 открыл радиационные пояса Ван Аллена."
       },
       "magnetometer_sci": {
@@ -837,7 +837,7 @@
         "zone": "side",
         "icon": "🧲",
         "role": "sensor",
-        "image": "img/modules/magnetometer.svg",
+        "image": "img/modules/magnetometer_sci.svg",
         "description": "Чувствительный научный магнитометр. Часто выносится на штанге подальше от корпуса, чтобы электроника спутника не искажала измерения магнитосферы."
       },
       "ir_therm": {
@@ -852,7 +852,7 @@
         "zone": "side",
         "icon": "🌡️",
         "role": "sensor",
-        "image": "img/modules/ir-thermometer.svg",
+        "image": "img/modules/ir_therm.svg",
         "description": "Инфракрасный радиометр-термометр измеряет температуру на расстоянии — по тепловому излучению облаков, океана или поверхности."
       },
       "radiometer": {
@@ -912,7 +912,7 @@
         "zone": "body",
         "icon": "📊",
         "role": "radio",
-        "image": "img/modules/radio.svg",
+        "image": "img/modules/telemetry_sci.svg",
         "description": "Система научной телеметрии собирает данные со всех приборов, упаковывает их и передаёт на Землю по расписанию сеансов связи."
       },
       "spin_stab": {
@@ -927,7 +927,7 @@
         "zone": "body",
         "icon": "🌀",
         "role": "orient",
-        "image": "img/modules/spin.svg",
+        "image": "img/modules/spin_stab.svg",
         "description": "Стабилизация вращением: спутник раскручивают вокруг оси, и он держит направление, как волчок. Так стабилизировались многие ранние спутники, например Алуэтт-1 и ТАЙРОС-1."
       },
       "thermal": {
@@ -957,7 +957,7 @@
         "zone": "top",
         "icon": "📍",
         "role": "nav",
-        "image": "img/modules/gps.svg",
+        "image": "img/modules/gps_mini.svg",
         "description": "Компактный навигационный приёмник: определяет положение и время по сигналам навигационных спутников."
       },
       "sband_mini": {
@@ -972,7 +972,7 @@
         "zone": "top",
         "icon": "📶",
         "role": "radio",
-        "image": "img/modules/sband.svg",
+        "image": "img/modules/sband_mini.svg",
         "description": "Малый приёмопередатчик S-диапазона для быстрой передачи научных данных. Требует антенну.",
         "requires": [
           "antenna"
@@ -990,7 +990,7 @@
         "zone": "top",
         "icon": "📡",
         "role": "antenna",
-        "image": "img/modules/antenna-patch.svg",
+        "image": "img/modules/antenna_sband.svg",
         "description": "Плоская патч-антенна S-диапазона: медная пластина на диэлектрике. Компактная, не требует раскрытия и легко ставится на корпус."
       },
       "engine_resisto": {
@@ -1005,7 +1005,7 @@
         "zone": "bottom",
         "icon": "🚀",
         "role": "engine",
-        "image": "img/modules/engine-resisto.svg",
+        "image": "img/modules/engine_resisto.svg",
         "description": "Резистоджет — электронагревный двигатель: рабочее тело (например, воду или азот) разогревают спиралью, и оно вылетает через сопло. Проще ионного, но экономичнее «холодного» газа."
       },
       "radiator_flex": {
@@ -1020,7 +1020,7 @@
         "zone": "side",
         "icon": "❄️",
         "role": "thermal",
-        "image": "img/modules/radiator-flex.svg",
+        "image": "img/modules/radiator_flex.svg",
         "description": "Гибкий радиатор из плёнки с высоким коэффициентом излучения: сбрасывает лишнее тепло в космос и почти ничего не весит."
       }
     }
