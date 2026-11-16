@@ -1,10 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-<defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs>
 <linearGradient id="cell" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f6fd6"/><stop offset="1" stop-color="#173a7a"/></linearGradient>
+<pattern id="cells" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="url(#cell)"/><path d="M0 0H6V6" fill="none" stroke="#6f9bf0" stroke-width=".5"/></pattern>
 <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6ecf5"/><stop offset="1" stop-color="#7d8aa3"/></linearGradient>
 <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd27a"/><stop offset="1" stop-color="#b8862e"/></linearGradient>
-<radialGradient id="glowc" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#7fe9ff" stop-opacity=".9"/><stop offset="1" stop-color="#7fe9ff" stop-opacity="0"/></radialGradient>
-</defs>
-<path d="M32 10 L54 50 H10 Z" fill="#132042" stroke="#7fe9ff" stroke-width="2"/><line x1="2" y1="30" x2="22" y2="32" stroke="#fff" stroke-width="2"/>
-   <line x1="40" y1="34" x2="62" y2="24" stroke="#ff4d4d" stroke-width="2"/><line x1="40" y1="34" x2="62" y2="28" stroke="#ffb347" stroke-width="2"/><line x1="40" y1="34" x2="62" y2="32" stroke="#ffe84d" stroke-width="2"/><line x1="40" y1="34" x2="62" y2="36" stroke="#00ff88" stroke-width="2"/><line x1="40" y1="34" x2="62" y2="40" stroke="#4da6ff" stroke-width="2"/><line x1="40" y1="34" x2="62" y2="44" stroke="#a64dff" stroke-width="2"/>
-</svg>
+</defs><rect x="3" y="28" width="22" height="16" rx="2" fill="#3a4458" stroke="#8f9db3" stroke-width="1.2"/><line x1="25" y1="36" x2="37" y2="36" stroke="#fff" stroke-width="1.8"/><polygon points="44,18 59,50 29,50" fill="#cfe8ff" fill-opacity=".3" stroke="#cfe8ff" stroke-width="1.4"/><line x1="51" y1="36" x2="63" y2="20" stroke="#ff5a5a" stroke-width="1.8" stroke-linecap="round"/><line x1="51" y1="36" x2="63" y2="29" stroke="#ffd24d" stroke-width="1.8" stroke-linecap="round"/><line x1="51" y1="36" x2="63" y2="38" stroke="#5aff8a" stroke-width="1.8" stroke-linecap="round"/><line x1="51" y1="36" x2="63" y2="47" stroke="#5a9bff" stroke-width="1.8" stroke-linecap="round"/></svg>

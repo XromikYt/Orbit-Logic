@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs>
+<linearGradient id="cell" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f6fd6"/><stop offset="1" stop-color="#173a7a"/></linearGradient>
+<pattern id="cells" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="url(#cell)"/><path d="M0 0H6V6" fill="none" stroke="#6f9bf0" stroke-width=".5"/></pattern>
+<linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6ecf5"/><stop offset="1" stop-color="#7d8aa3"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd27a"/><stop offset="1" stop-color="#b8862e"/></linearGradient>
+</defs><line x1="4" y1="35" x2="13" y2="35" stroke="#c9d6e8" stroke-width="2"/><polygon points="13,26 28,30 28,50 13,46" fill="url(#cells)" stroke="#9cc0ff"/><polygon points="28,30 43,26 43,46 28,50" fill="url(#cells)" stroke="#9cc0ff"/><polygon points="43,26 58,30 58,50 43,46" fill="url(#cells)" stroke="#9cc0ff"/><g fill="#c9d6e8"><circle cx="28" cy="40" r="1.6"/><circle cx="43" cy="36" r="1.6"/></g></svg>

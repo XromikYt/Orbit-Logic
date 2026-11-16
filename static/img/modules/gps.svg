@@ -1,12 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-<defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs>
 <linearGradient id="cell" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f6fd6"/><stop offset="1" stop-color="#173a7a"/></linearGradient>
+<pattern id="cells" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="url(#cell)"/><path d="M0 0H6V6" fill="none" stroke="#6f9bf0" stroke-width=".5"/></pattern>
 <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6ecf5"/><stop offset="1" stop-color="#7d8aa3"/></linearGradient>
 <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd27a"/><stop offset="1" stop-color="#b8862e"/></linearGradient>
-<radialGradient id="glowc" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#7fe9ff" stop-opacity=".9"/><stop offset="1" stop-color="#7fe9ff" stop-opacity="0"/></radialGradient>
-</defs>
-<circle cx="32" cy="34" r="20" fill="#132042" stroke="#7fe9ff" stroke-width="2"/><path d="M12 34 H52 M32 14 V54" stroke="#7fe9ff" stroke-width="1" opacity=".5"/>
-   <ellipse cx="32" cy="34" rx="9" ry="20" fill="none" stroke="#7fe9ff" stroke-width="1" opacity=".5"/>
-   <path d="M32 46 C24 36 24 30 24 28 a8 8 0 0 1 16 0 C40 30 40 36 32 46 Z" fill="#ff6b6b"/><circle cx="32" cy="28" r="3" fill="#fff"/>
-   <circle cx="52" cy="10" r="3" fill="#ffb347"/><path d="M50 13 L40 22" stroke="#ffb347" stroke-width="1.4" stroke-dasharray="2 3"/>
-</svg>
+</defs><g transform="translate(32 40) scale(1.0) translate(-32 -40)"><ellipse cx="32" cy="46" rx="21" ry="8" fill="#5b667c"/><rect x="11" y="38" width="42" height="8" fill="#5b667c"/><ellipse cx="32" cy="38" rx="21" ry="8" fill="#6f7b92"/><ellipse cx="32" cy="36" rx="15" ry="5.5" fill="#e9e4d0"/><ellipse cx="32" cy="38" rx="19" ry="6.5" fill="none" stroke="#f2c94c" stroke-width="1.4"/></g><path d="M22.8 26.3 A12 12 0 0 1 41.2 26.3" fill="none" stroke="#00ff88" stroke-width="1.6" stroke-linecap="round" opacity="1.0"/><path d="M17.4 21.8 A19 19 0 0 1 46.6 21.8" fill="none" stroke="#00ff88" stroke-width="1.6" stroke-linecap="round" opacity="0.8"/><path d="M12.1 17.3 A26 26 0 0 1 51.9 17.3" fill="none" stroke="#00ff88" stroke-width="1.6" stroke-linecap="round" opacity="0.6"/></svg>
