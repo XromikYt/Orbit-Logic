@@ -26,6 +26,9 @@ except AttributeError:
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODULES_FILE = os.environ.get("ORBIT_MODULES_FILE", os.path.join(BASE_DIR, "modules.json"))
 SATELLITES_FILE = os.environ.get("ORBIT_SATELLITES_FILE", os.path.join(BASE_DIR, "satellites.json"))
+# Носители и выпускатели (launchers.json): настоящие ракеты, их возможности и ссылки на источники.
+# Файл необязателен: без него запуск работает как раньше, без выбора носителя и выпускателя.
+LAUNCHERS_FILE = os.environ.get("ORBIT_LAUNCHERS_FILE", os.path.join(BASE_DIR, "launchers.json"))
 
 # === ФИЗИЧЕСКИЕ КОНСТАНТЫ ===
 MU = 3.986e14
@@ -176,9 +179,119 @@ def validate_satellites(doc, types, orbits, roles):
     return p
 
 
+LAUNCH_ORBIT_KINDS = {"document", "estimate", "flown", "inferred"}   # откуда взято: документ · оценка · реальные пуски · вывод
+DEPLOYER_KINDS = {"standard", "game"}                                   # стандарт · упрощение игры
+
+
+def _text(x):
+    return isinstance(x, str) and bool(x.strip())
+
+
+def validate_launch_catalog(doc, types, orbits):
+    """Проверка launchers.json: носители, выпускатели и источники их данных.
+    У каждой цифры должна быть ссылка на источник из раздела sources."""
+    p = []
+    if not isinstance(doc, dict):
+        return ["корень launchers.json должен быть объектом"]
+    for key in ("sources", "launchers", "deployers"):
+        if not (isinstance(doc.get(key), dict) and doc[key]):
+            p.append(f"нет раздела «{key}»")
+    if p:
+        return p
+
+    sources = doc["sources"]
+    for sid, s in sources.items():
+        if not isinstance(s, dict):
+            p.append(f"sources.{sid} должен быть объектом")
+            continue
+        for k in ("title", "kind", "published", "checked", "what"):
+            if not _text(s.get(k)):
+                p.append(f"sources.{sid}.{k}")
+        if not (_text(s.get("url")) and s["url"].startswith("https://")):
+            p.append(f"sources.{sid}.url: нужна https-ссылка на источник")
+
+    def check_sources(where, ref):
+        ids = ref if isinstance(ref, list) else [ref]
+        if not ids or not all(isinstance(i, str) and i in sources for i in ids):
+            p.append(f"{where}: ссылка на источник должна быть id из раздела sources")
+
+    reachable = set()
+    for lid, l in doc["launchers"].items():
+        where = f"launchers.{lid}"
+        if not isinstance(l, dict):
+            p.append(f"{where} должен быть объектом")
+            continue
+        for k in ("name", "short", "class", "tagline", "upper_stage", "flown"):
+            if not _text(l.get(k)):
+                p.append(f"{where}.{k}")
+        if not (isinstance(l.get("sites"), list) and l["sites"] and all(_text(x) for x in l["sites"])):
+            p.append(f"{where}.sites: непустой список площадок")
+        fairing = l.get("fairing")
+        if not (isinstance(fairing, dict) and _text(fairing.get("note"))
+                and (fairing.get("diameter_m") is None or (_is_num(fairing["diameter_m"]) and fairing["diameter_m"] > 0))):
+            p.append(f"{where}.fairing: нужны note и diameter_m (число > 0 или null)")
+        else:
+            check_sources(f"{where}.fairing.source", fairing.get("source"))
+        check_sources(f"{where}.flown_source", l.get("flown_source"))
+
+        lo = l.get("orbits")
+        if not (isinstance(lo, dict) and lo and set(lo) <= set(orbits)):
+            p.append(f"{where}.orbits: непустой набор известных орбит")
+            continue
+        for o, rec in lo.items():
+            w = f"{where}.orbits.{o}"
+            if not isinstance(rec, dict):
+                p.append(f"{w} должен быть объектом")
+                continue
+            cap = rec.get("capacity_kg")
+            if not (cap is None or (_is_num(cap) and cap > 0)):
+                p.append(f"{w}.capacity_kg: число > 0 или null")
+            if rec.get("kind") not in LAUNCH_ORBIT_KINDS:
+                p.append(f"{w}.kind: один из {sorted(LAUNCH_ORBIT_KINDS)}")
+            if rec.get("kind") in ("document", "estimate") and cap is None:
+                p.append(f"{w}: для kind document/estimate нужна цифра capacity_kg")
+            if not _text(rec.get("basis")):
+                p.append(f"{w}.basis")
+            check_sources(f"{w}.source", rec.get("source"))
+        reachable |= set(lo)
+        if set(lo) != set(orbits) and not _text(l.get("unreachable_note")):
+            p.append(f"{where}.unreachable_note: объясните, почему носитель не берёт остальные орбиты")
+    if set(orbits) - reachable:
+        p.append(f"ни один носитель не достаёт до орбит: {sorted(set(orbits) - reachable)}")
+
+    covered = set()
+    for did, d in doc["deployers"].items():
+        where = f"deployers.{did}"
+        if not isinstance(d, dict):
+            p.append(f"{where} должен быть объектом")
+            continue
+        for k in ("name", "short", "fits_text", "envelope", "summary", "mismatch"):
+            if not _text(d.get(k)):
+                p.append(f"{where}.{k}")
+        if not (isinstance(d.get("fits"), list) and d["fits"] and set(d["fits"]) <= set(types)):
+            p.append(f"{where}.fits: непустой список известных типов спутников")
+        else:
+            covered |= set(d["fits"])
+        if not (_is_num(d.get("max_mass_kg")) and d["max_mass_kg"] > 0):
+            p.append(f"{where}.max_mass_kg должен быть > 0")
+        if not (isinstance(d.get("facts"), list) and d["facts"] and all(_text(x) for x in d["facts"])):
+            p.append(f"{where}.facts: непустой список строк")
+        if d.get("kind") not in DEPLOYER_KINDS:
+            p.append(f"{where}.kind: один из {sorted(DEPLOYER_KINDS)}")
+        check_sources(f"{where}.source", d.get("source"))
+    if set(types) - covered:
+        p.append(f"для типов нет выпускателя: {sorted(set(types) - covered)}")
+    for k in ("intro", "checked"):
+        if not _text(doc.get(k)):
+            p.append(k)
+    if not (isinstance(doc.get("game_rules"), list) and all(_text(x) for x in doc["game_rules"])):
+        p.append("game_rules: список строк")
+    return p
+
+
 def load_json(path, what):
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8-sig") as f:    # utf-8-sig: файл, сохранённый редактором с BOM, тоже читается
             return json.load(f)
     except FileNotFoundError:
         raise CatalogError(f"Не найден {what}: {path}. Положите файл рядом с app.py.")
@@ -213,6 +326,20 @@ if os.path.exists(SATELLITES_FILE):
 else:
     print(f"⚠️ Не найден satellites.json ({SATELLITES_FILE}) — блок «Похож на…» отключён.")
 
+# Носители и выпускатели — тоже необязательная часть: без файла запуск идёт без выбора носителя
+launch_meta, launch_sources, launchers_db, deployers_db = {}, {}, {}, {}
+if os.path.exists(LAUNCHERS_FILE):
+    _launch_doc = load_json(LAUNCHERS_FILE, "launchers.json")
+    _launch_problems = validate_launch_catalog(_launch_doc, _catalog_doc["types"], orbit_presets)
+    if _launch_problems:
+        raise CatalogError("launchers.json не прошёл проверку:\n  - " + "\n  - ".join(_launch_problems))
+    launch_meta = {"version": _launch_doc.get("version", 1),
+                   **{k: _launch_doc[k] for k in ("checked", "intro", "game_rules")}}
+    launch_sources, launchers_db, deployers_db = _launch_doc["sources"], _launch_doc["launchers"], _launch_doc["deployers"]
+else:
+    print(f"⚠️ Не найден launchers.json ({LAUNCHERS_FILE}) — запуск без выбора носителя и выпускателя.")
+launch_enabled = bool(launchers_db and deployers_db)
+
 
 def eclipse_fraction(height_m):
     """Доля витка в тени Земли для круговой орбиты.
@@ -238,6 +365,14 @@ NEAR_TIE = 0.03              # такая разница в сходстве с�
 # Роли, по которым спутники реально различаются, весят больше «обязательной базы»
 ROLE_WEIGHT = {"camera": 2.0, "sensor": 2.0, "nav": 2.0, "engine": 2.0, "orient": 1.5, "pdu": 0.0}
 CLASS_RU = {"cubesat": "CubeSat (куб)", "cylindrical": "цилиндр", "spherical": "шар"}
+TYPE_NAME = {"cubesat": "CubeSat", "cylindrical": "цилиндр", "spherical": "шар"}   # для сообщений о запуске
+
+
+def _ru(x, digits=1):
+    """Число для текста сообщения: десятичная запятая, как в остальном интерфейсе."""
+    return f"{x:.{digits}f}".replace(".", ",")
+
+
 LEVELS = [(0.75, "high", "Очень похож"), (0.55, "mid", "Похож"), (0.0, "low", "Отдалённо похож")]
 
 
@@ -352,6 +487,49 @@ def match_analog(build_type, orbit, wet_mass, module_ids):
     }
 
 
+def _kg(x):
+    """Масса в кг для текста сообщения: «8 080», «150», «6»."""
+    return f"{round(x):,}".replace(",", " ") if x >= 1000 else _num_ru(round(x, 1))
+
+
+# ====================================================================
+#  ЗАПУСК: ВЫПУСКАТЕЛЬ И НОСИТЕЛЬ
+#  Выпускатель отделяет спутник от ракеты, носитель доставляет его на орбиту.
+#  Порядок проверок повторяет полёт: сначала то, что решается на земле (подходит ли
+#  выпускатель типу и массе спутника), потом то, что решает ракета (достаёт ли
+#  она до орбиты и хватает ли ей грузоподъёмности). Все цифры — из launchers.json
+#  со ссылками на источники; sat_mass — масса спутника с топливом.
+# ====================================================================
+def check_launch(sat_type, type_ru, orbit, sat_mass, launcher_id, deployer_id):
+    """None, если запуск возможен; иначе (сообщение, описание отказа для интерфейса)."""
+    dep, lau = deployers_db[deployer_id], launchers_db[launcher_id]
+
+    if sat_type not in dep["fits"]:
+        return (f"❌ «{dep['short']}» не подходит для типа «{type_ru}»: он рассчитан на формат «{dep['fits_text']}». "
+                f"{dep['mismatch']}",
+                {"kind": "deployer_type", "deployer": deployer_id, "type": sat_type, "fits": dep["fits"]})
+
+    if sat_mass > dep["max_mass_kg"]:
+        return (f"❌ Масса спутника {_ru(sat_mass)} кг больше предела выпускателя «{dep['short']}» — "
+                f"{_kg(dep['max_mass_kg'])} кг!",
+                {"kind": "deployer_mass", "deployer": deployer_id,
+                 "mass_kg": round(sat_mass, 1), "limit_kg": dep["max_mass_kg"]})
+
+    rec = lau["orbits"].get(orbit)
+    if rec is None:
+        order = sorted(lau["orbits"], key=lambda o: orbit_presets[o]["height"])
+        return (f"❌ Носитель «{lau['short']}» не выводит на орбиту {orbit}. {lau.get('unreachable_note', '')}".strip(),
+                {"kind": "carrier_orbit", "launcher": launcher_id, "orbit": orbit, "reachable": order})
+
+    cap = rec["capacity_kg"]
+    if cap is not None and sat_mass > cap:
+        return (f"❌ Масса спутника {_ru(sat_mass)} кг превышает возможности носителя «{lau['short']}» "
+                f"на орбиту {orbit} — {_kg(cap)} кг!",
+                {"kind": "carrier_mass", "launcher": launcher_id, "orbit": orbit,
+                 "mass_kg": round(sat_mass, 1), "limit_kg": cap})
+    return None
+
+
 def bad_request(message):
     """Некорректный запрос (отсеивается до расчёта): HTTP 400 в общем формате ответа."""
     return jsonify({
@@ -370,7 +548,8 @@ def home():
 @app.route('/health')
 def health():
     """Проверка для хостинга и для вас: сервер жив, каталог загружен."""
-    return jsonify({"status": "ok", "types": list(type_limits), "satellites": len(satellites_db)})
+    return jsonify({"status": "ok", "types": list(type_limits), "satellites": len(satellites_db),
+                    "launchers": len(launchers_db), "deployers": len(deployers_db)})
 
 
 @app.route('/modules')
@@ -393,6 +572,20 @@ def get_modules():
         "categories": catalog_categories,
         "roles": role_labels,
         "modules": modules_db
+    })
+
+
+@app.route('/launchers')
+def get_launchers():
+    """Носители, выпускатели и источники их данных (launchers.json). enabled=false — файла нет, запуск без них."""
+    if not launch_enabled:
+        return jsonify({"enabled": False})
+    return jsonify({
+        "enabled": True,
+        **launch_meta,
+        "sources": launch_sources,
+        "launchers": launchers_db,
+        "deployers": deployers_db
     })
 
 
@@ -424,6 +617,7 @@ def calculate():
     if not isinstance(sat_type, str) or sat_type.strip() not in type_limits:
         return bad_request(f"❌ Неизвестный тип спутника: {sat_type}")
     sat_type = sat_type.strip()
+    type_ru = TYPE_NAME.get(sat_type, sat_type)    # новый тип из modules.json не должен ронять ответ
 
     # 5. Орбита: существует и разрешена для этого типа
     if not isinstance(orbit, str) or orbit.strip().upper() not in orbit_requirements:
@@ -449,6 +643,18 @@ def calculate():
     ]
     if over_limit:
         return bad_request(f"❌ Превышен лимит экземпляров модулей: {', '.join(sorted(over_limit))}")
+
+    # 8. Носитель и выпускатель: должны быть из каталога (если файл launchers.json загружен)
+    launcher_id = deployer_id = None
+    if launch_enabled:
+        launcher_id, deployer_id = data.get('launcher'), data.get('deployer')
+        if not isinstance(launcher_id, str) or launcher_id.strip() not in launchers_db:
+            return bad_request(f"❌ Неизвестный или не выбранный носитель: {launcher_id}. "
+                               f"Обновите страницу (Ctrl+F5) и выберите носитель.")
+        if not isinstance(deployer_id, str) or deployer_id.strip() not in deployers_db:
+            return bad_request(f"❌ Неизвестный или не выбранный выпускатель: {deployer_id}. "
+                               f"Обновите страницу (Ctrl+F5) и выберите выпускатель.")
+        launcher_id, deployer_id = launcher_id.strip(), deployer_id.strip()
 
     # === РАСЧЁТ (та же физика, что в computeTelemetry() на клиенте) ===
     orbit_data = orbit_presets[orbit]
@@ -498,8 +704,8 @@ def calculate():
     if balance < 0:
         return jsonify({
             "success": False,
-            "message": (f"❌ Недостаточно энергии: генерация {power_avg:.1f} Вт < "
-                        f"потребление {load:.1f} Вт (орбита {orbit}). "
+            "message": (f"❌ Недостаточно энергии: генерация {_ru(power_avg)} Вт < "
+                        f"потребление {_ru(load)} Вт (орбита {orbit}). "
                         f"Добавьте солнечные панели или уберите потребителей."),
             **summary
         })
@@ -509,9 +715,9 @@ def calculate():
         return jsonify({
             "success": False,
             "message": (f"❌ Батареи не хватит на тень Земли: на орбите {orbit} спутник "
-                        f"{eclipse_min:.0f} мин за виток без Солнца. Нужно {battery_need:.1f} Вт·ч "
+                        f"{_ru(eclipse_min, 0)} мин за виток без Солнца. Нужно {_ru(battery_need)} Вт·ч "
                         f"(запас {round((BATTERY_MARGIN - 1) * 100)}%, разряд не глубже "
-                        f"{round(BATTERY_DOD * 100)}%), установлено {capacity:.1f} Вт·ч. "
+                        f"{round(BATTERY_DOD * 100)}%), установлено {_ru(capacity)} Вт·ч. "
                         f"Добавьте аккумуляторы или уберите потребителей."),
             **summary
         })
@@ -520,15 +726,15 @@ def calculate():
     if total_mass > max_mass:
         return jsonify({
             "success": False,
-            "message": f"❌ Превышена макс. масса для типа {sat_type} ({max_mass} кг)!",
+            "message": f"❌ Превышена макс. масса для типа «{type_ru}» ({max_mass} кг)!",
             **summary
         })
 
     if wet_mass > max_mass:
         return jsonify({
             "success": False,
-            "message": (f"❌ Масса с топливом {wet_mass:.1f} кг (сухая {total_mass:.1f} кг + "
-                        f"топливо {fuel_mass:.1f} кг) превышает лимит типа {sat_type} — {max_mass} кг!"),
+            "message": (f"❌ Масса с топливом {_ru(wet_mass)} кг (сухая {_ru(total_mass)} кг + "
+                        f"топливо {_ru(fuel_mass)} кг) превышает лимит типа «{type_ru}» — {max_mass} кг!"),
             **summary
         })
 
@@ -573,11 +779,38 @@ def calculate():
             **summary
         })
 
+    # 6. Запуск: выпускатель (тип, масса) и носитель (орбита, грузоподъёмность).
+    #    Идёт последним: при тех же данных прежние отказы выглядят как раньше.
+    launch = None
+    message = f"✅ Успех! Спутник типа «{type_ru}» выведен на орбиту {orbit}: все проверки пройдены!"
+    if launch_enabled:
+        fail = check_launch(sat_type, type_ru, orbit, wet_mass, launcher_id, deployer_id)
+        if fail:
+            return jsonify({
+                "success": False,
+                "message": fail[0],
+                "failure": fail[1],
+                "mass": round(wet_mass, 1),
+                "energy": round(balance, 1)
+            })
+        lau, dep = launchers_db[launcher_id], deployers_db[deployer_id]
+        rec = lau["orbits"][orbit]
+        cap = rec["capacity_kg"]
+        launch = {
+            "launcher": launcher_id, "launcher_name": lau["name"], "launcher_short": lau["short"],
+            "deployer": deployer_id, "deployer_name": dep["name"], "deployer_short": dep["short"],
+            "capacity_kg": cap, "capacity_kind": rec["kind"],
+            "share_pct": round(wet_mass / cap * 100, 2) if cap else None
+        }
+        message = (f"✅ Успех! Спутник типа «{type_ru}» доставлен носителем «{lau['short']}» на орбиту {orbit} "
+                   f"и отделён от выпускателя «{dep['short']}»: все проверки пройдены!")
+
     margin_pct = (balance / load) * 100 if load > 0 else 0.0
 
     return jsonify({
         "success": True,
-        "message": f"✅ Успех! Спутник типа {sat_type} готов к запуску на орбиту {orbit}!",
+        "message": message,
+        "launch": launch,
         "mass": round(wet_mass, 1),
         "energy": round(balance, 1),
         "details": {

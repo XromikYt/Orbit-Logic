@@ -6,12 +6,14 @@
 orbit-logic/
 ├── app.py              сервер: проверка и расчёт запуска, отдаёт страницы сайта
 ├── modules.json        каталог модулей, типов и орбит
+├── launchers.json      ракеты-носители и выпускатели со ссылками на источники
 ├── satellites.json     реальные спутники для блока «Похож на…»
 ├── requirements.txt    что установить на сервере (Flask, gunicorn)
 ├── gunicorn.conf.py    настройки боевого сервера (порт 8080)
 └── static/             всё, что видит браузер
     ├── start.html, start.css, start.js, iss-pass.js   лендинг
     ├── index.html, style.css, app.js, launch-scene.js конструктор
+    ├── models3d.js, deployers3d.js                     3D-модели спутников и выпускателей
     └── img/            картинки модулей и спутников
 ```
 
