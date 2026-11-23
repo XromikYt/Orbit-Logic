@@ -425,12 +425,55 @@
         </div>
         <div class="orbit-actions">
             <button class="back-btn" onclick="backToAssembly()">← Назад к сборке</button>
-            <button class="fly-btn" id="flyBtn" onclick="launchSatellite()" disabled>ПОЛЕТЕТЬ</button>
+            <button class="fly-btn" id="flyBtn" onclick="proceedFromOrbit()" disabled>Далее: носитель →</button>
         </div>
         <div class="selected-orbit-info" id="selectedOrbitInfo">
-            <p>👆 Выберите орбиту для активации кнопки запуска</p>
+            <p>👆 Выберите орбиту, чтобы перейти к выбору носителя</p>
         </div>
     </div>
+
+    <!-- ЭКРАН ВЫБОРА ВЫПУСКАТЕЛЯ И НОСИТЕЛЯ (данные — launchers.json через GET /launchers; 3D — deployers3d.js) -->
+    <div id="carrierScreen" class="orbit-screen carrier-screen" style="display: none;">
+        <div class="orbit-header">
+            <h1>🚀 Носитель и выпускатель</h1>
+            <p id="carrierIntro">Спутник сам на орбиту не выходит: его везёт ракета, а от ракеты отделяет выпускатель.</p>
+        </div>
+        <div class="carrier-layout">
+            <section class="carrier-panel" aria-label="Выпускатель">
+                <h2 class="carrier-h"><span class="carrier-step">1</span> Выпускатель <small>отделяет спутник от ракеты</small></h2>
+                <div class="deployer-tabs" id="deployerTabs" role="tablist"></div>
+                <div class="deployer-view" id="deployerView">
+                    <div class="deployer-fallback" id="deployerFallback" hidden>3D-модель не загрузилась: проверьте соединение и обновите страницу.</div>
+                    <div class="deployer-hint">потяните, чтобы повернуть · колесо мыши — приблизить</div>
+                    <button type="button" class="deployer-play" id="deployerPlay" onclick="playSeparation()">▶ Показать отделение</button>
+                </div>
+                <div class="deployer-info">
+                    <div class="deployer-fit" id="deployerFit"></div>
+                    <p class="deployer-summary" id="deployerSummary"></p>
+                    <ul class="deployer-facts" id="deployerFacts"></ul>
+                    <button type="button" class="src-link" id="deployerSrc" onclick="openDeployerSources()">Откуда эти цифры</button>
+                </div>
+            </section>
+            <section class="carrier-panel" aria-label="Носитель">
+                <h2 class="carrier-h"><span class="carrier-step">2</span> Носитель <small>ракета, которая довезёт спутник до орбиты</small></h2>
+                <div class="launcher-cards" id="launcherCards"></div>
+                <ul class="carrier-rules" id="carrierRules"></ul>
+            </section>
+        </div>
+        <div class="orbit-actions">
+            <button class="back-btn" onclick="backToOrbit()">← Назад к орбите</button>
+            <button class="fly-btn" id="carrierFlyBtn" onclick="launchSatellite()" disabled>ПОЛЕТЕТЬ</button>
+        </div>
+        <div class="selected-orbit-info" id="carrierSummary"><p>👆 Выберите носитель</p></div>
+    </div>
+
+    <!-- Окно «Откуда эти цифры»: источники носителя или выпускателя -->
+    <dialog class="module-dialog source-dialog" id="sourceDialog" aria-labelledby="srcTitle">
+        <button type="button" class="module-dialog-close" onclick="document.getElementById('sourceDialog').close()" aria-label="Закрыть">✕</button>
+        <h3 id="srcTitle"></h3>
+        <p class="module-dialog-desc" id="srcBasis"></p>
+        <ul class="source-list" id="srcList"></ul>
+    </dialog>
 
     <!-- ЭКРАН ЗАПУСКА -->
     <div id="launchScreen" class="launch-screen" style="display: none;">
@@ -456,7 +499,8 @@
                         <p id="failHint"></p>
                     </div>
                     <div class="fail-actions">
-                        <button class="fly-btn" onclick="returnToAssemblyAfterFailure()">← Вернуться к сборке</button>
+                        <button class="fly-btn" id="failCarrierBtn" onclick="returnToCarrierAfterFailure()" hidden>← К выбору носителя</button>
+                        <button class="fly-btn" id="failAssemblyBtn" onclick="returnToAssemblyAfterFailure()">← Вернуться к сборке</button>
                         <button class="back-btn" onclick="resetAll()">Собрать новый спутник</button>
                     </div>
                 </div>
@@ -558,6 +602,7 @@
 
     <script src="launch-scene.js"></script>
     <script src="models3d.js"></script>
+    <script src="deployers3d.js"></script>
     <script src="app.js"></script>
 
 </body>
