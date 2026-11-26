@@ -13,7 +13,7 @@ orbit-logic/
 └── static/             всё, что видит браузер
     ├── start.html, start.css, start.js, iss-pass.js   лендинг
     ├── index.html, style.css, app.js, launch-scene.js конструктор
-    ├── models3d.js, deployers3d.js                     3D-модели спутников и выпускателей
+    ├── models3d.js, deployers3d.js, rockets3d.js       3D-модели спутников, выпускателей и ракет
     └── img/            картинки модулей и спутников
 ```
 

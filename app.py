@@ -187,6 +187,65 @@ def _text(x):
     return isinstance(x, str) and bool(x.strip())
 
 
+STAGE_LAYOUTS = {"side", "base", "tandem", "upper", "tanks6"}   # боковые · нижняя/центр · над предыдущей · разгонный блок · 6 боковых баков
+STAGE_FUELS = {"kerolox", "heptyl"}                               # керосин + кислород · гептил + азотный тетраоксид
+
+
+def _check_vehicle(p, check_sources, where, v):
+    """Устройство ракеты (для 3D и таблицы ступеней). Размер берётся из источника (length_m, diameter_m)
+    или помечается условным для модели (model_length_m, model_diameter_m)."""
+    if not isinstance(v, dict):
+        p.append(f"{where} должен быть объектом")
+        return
+    for k in ("height_m", "liftoff_mass_t", "liftoff_thrust_tf"):
+        if not (_is_num(v.get(k)) and v[k] > 0):
+            p.append(f"{where}.{k} должен быть > 0")
+    check_sources(f"{where}.source", v.get("source"))
+
+    def size(obj, name, w, required=True):
+        real, model = obj.get(name), obj.get("model_" + name)
+        value = real if real is not None else model
+        if value is None:
+            if required:
+                p.append(f"{w}: нужен {name} (из источника) или model_{name} (условно)")
+        elif not (_is_num(value) and value > 0):
+            p.append(f"{w}.{name} должен быть > 0")
+
+    fairing = v.get("fairing_model")
+    if not isinstance(fairing, dict):
+        p.append(f"{where}.fairing_model должен быть объектом")
+    else:
+        size(fairing, "length_m", f"{where}.fairing_model")
+        size(fairing, "diameter_m", f"{where}.fairing_model")
+
+    stages = v.get("stages")
+    if not (isinstance(stages, list) and stages and all(isinstance(s, dict) for s in stages)):
+        p.append(f"{where}.stages: непустой список ступеней")
+        return
+    keys = [s.get("key") for s in stages]
+    if len(set(map(str, keys))) != len(keys):
+        p.append(f"{where}.stages: ключи ступеней повторяются")
+    for s in stages:
+        w = f"{where}.stages.{s.get('key')}"
+        for k in ("key", "title", "engines", "propellant", "thrust", "isp"):
+            if not _text(s.get(k)):
+                p.append(f"{w}.{k}")
+        if s.get("layout") not in STAGE_LAYOUTS:
+            p.append(f"{w}.layout: один из {sorted(STAGE_LAYOUTS)}")
+        if s.get("fuel") not in STAGE_FUELS:
+            p.append(f"{w}.fuel: один из {sorted(STAGE_FUELS)}")
+        if s.get("layout") == "side" and not (type(s.get("count")) is int and s["count"] >= 2):
+            p.append(f"{w}.count: число боковых блоков (2 и больше)")
+        size(s, "length_m", w)
+        size(s, "diameter_m", w)
+        for k in ("dry_t", "full_t", "burn_s"):
+            if k in s and not (_is_num(s[k]) and s[k] > 0):
+                p.append(f"{w}.{k} должен быть > 0")
+        if _is_num(s.get("dry_t")) and _is_num(s.get("full_t")) and s["full_t"] <= s["dry_t"]:
+            p.append(f"{w}: полная масса должна быть больше сухой")
+        check_sources(f"{w}.source", s.get("source"))
+
+
 def validate_launch_catalog(doc, types, orbits):
     """Проверка launchers.json: носители, выпускатели и источники их данных.
     У каждой цифры должна быть ссылка на источник из раздела sources."""
@@ -233,6 +292,8 @@ def validate_launch_catalog(doc, types, orbits):
         else:
             check_sources(f"{where}.fairing.source", fairing.get("source"))
         check_sources(f"{where}.flown_source", l.get("flown_source"))
+        if "vehicle" in l:
+            _check_vehicle(p, check_sources, f"{where}.vehicle", l["vehicle"])
 
         lo = l.get("orbits")
         if not (isinstance(lo, dict) and lo and set(lo) <= set(orbits)):
