@@ -456,7 +456,21 @@
             </section>
             <section class="carrier-panel" aria-label="Носитель">
                 <h2 class="carrier-h"><span class="carrier-step">2</span> Носитель <small>ракета, которая довезёт спутник до орбиты</small></h2>
-                <div class="launcher-cards" id="launcherCards"></div>
+                <div class="launcher-split">
+                    <div class="launcher-cards" id="launcherCards"></div>
+                    <!-- Ракета сбоку: rockets3d.js. Все четыре — в одном масштабе -->
+                    <div class="rocket-box">
+                        <div class="rocket-tools" id="rocketTools">
+                            <button type="button" class="rocket-btn" id="rocketAllBtn" onclick="showAllRockets()">Все 4 в масштабе</button>
+                            <button type="button" class="rocket-btn" id="rocketStagesBtn" onclick="toggleStages()" disabled>✂ Разобрать по ступеням</button>
+                        </div>
+                        <div class="rocket-view" id="rocketView">
+                            <div class="rocket-fallback" id="rocketFallback" hidden>3D ракет не загрузилось: цифры и ступени показаны ниже.</div>
+                        </div>
+                        <div class="rocket-caption" id="rocketCaption"></div>
+                    </div>
+                </div>
+                <div class="rocket-data" id="rocketData"></div>
                 <ul class="carrier-rules" id="carrierRules"></ul>
             </section>
         </div>
@@ -603,6 +617,7 @@
     <script src="launch-scene.js"></script>
     <script src="models3d.js"></script>
     <script src="deployers3d.js"></script>
+    <script src="rockets3d.js"></script>
     <script src="app.js"></script>
 
 </body>

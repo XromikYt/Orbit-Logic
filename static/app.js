@@ -928,6 +928,9 @@ function showCarrierScreen() {
     renderDeployerTabs();
     renderLauncherCards();
     document.getElementById('carrierRules').replaceChildren(...(LAUNCH.game_rules || []).map(r => el('li', '', r)));
+    setupRocketScene();                 // справа — все четыре ракеты в одном масштабе, пока носитель не выбран
+    renderRocketData(null);
+    updateRocketButtons();
 
     const view = document.getElementById('deployerView');
     const ok = window.DeployerScene && DeployerScene.mount(view);
@@ -940,8 +943,14 @@ function showCarrierScreen() {
     selectDeployer(selectedDeployer);
 }
 
-function backToOrbit() {
+// 3D-сцены экрана носителя рисуются, только пока он на виду
+function stopCarrierScenes() {
     if (window.DeployerScene) DeployerScene.stop();
+    if (window.RocketScene) RocketScene.stop();
+}
+
+function backToOrbit() {
+    stopCarrierScenes();
     document.getElementById('carrierScreen').style.display = 'none';
     document.getElementById('orbitScreen').style.display = 'flex';
 }
@@ -1008,9 +1017,10 @@ function renderLauncherCards() {
         card.onclick = e => { if (!e.target.closest('.src-link')) selectLauncher(id); };
         card.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectLauncher(id); } };
 
+        // карточка короткая: подробности о выбранной ракете — в панели под 3D (renderRocketData)
         const head = el('div', 'lc-head');
         head.append(el('h3', '', l.name), el('span', 'lc-class ' + l.class, l.class));
-        card.append(head, el('p', 'lc-tag', l.tagline));
+        card.append(head);
 
         // грузоподъёмность на выбранную орбиту
         const rec = l.orbits[selectedOrbit];
@@ -1018,7 +1028,6 @@ function renderLauncherCards() {
         if (!rec) {
             cap.classList.add('none');
             cap.append(el('b', '', `⛔ На ${selectedOrbit} не выводит`));
-            if (l.unreachable_note) cap.append(el('span', 'lc-note', l.unreachable_note));
         } else {
             const line = el('div', 'lc-cap-line');
             const num = rec.capacity_kg != null ? `до ${fmt(rec.capacity_kg, 0)} кг` : 'цифры в источниках нет';
@@ -1035,20 +1044,8 @@ function renderLauncherCards() {
                 cap.append(bar, el('span', 'lc-note', share > 1 ? `Спутник тяжелее: ${fmt(carrierMass)} кг из ${fmt(rec.capacity_kg, 0)} кг`
                     : `Спутник занимает ${fmt(share * 100, share < 0.01 ? 2 : 1)}% грузоподъёмности`));
             }
-            cap.append(el('span', 'lc-note basis', rec.basis));
         }
         card.append(cap);
-
-        const meta = el('dl', 'lc-meta');
-        [['Старт', l.sites.join(', ')], ['Разгонный блок', l.upper_stage],
-            ['Обтекатель', l.fairing.diameter_m ? `Ø ${fmt(l.fairing.diameter_m, 2)} м` : 'размер не указан в источнике']
-        ].forEach(([k, v]) => meta.append(el('dt', '', k), el('dd', '', v)));
-        card.append(meta);
-
-        const src = el('button', 'src-link', 'Откуда эти цифры');
-        src.type = 'button';
-        src.onclick = () => openLauncherSources(id);
-        card.append(src);
         return card;
     }));
 }
@@ -1056,7 +1053,184 @@ function renderLauncherCards() {
 function selectLauncher(id) {
     selectedLauncher = id;
     document.querySelectorAll('.launcher-card').forEach(c => c.classList.toggle('selected', c.dataset.id === id));
+    if (rocketsReady() && RocketScene.has(id)) RocketScene.show(id);
+    renderRocketData(id);
+    updateRocketButtons();
     updateCarrierSummary();
+}
+
+// ============================================================
+//  РАКЕТА СБОКУ: 3D (rockets3d.js) и настоящие цифры о ней (launchers.json → vehicle)
+// ============================================================
+const FUEL_RU = {kerolox: 'керосин + кислород', heptyl: 'гептил + азотный тетраоксид'};
+const num = (x, d = 2) => fmt(x, d);
+
+function rocketsReady() {
+    return !!(window.RocketScene && document.querySelector('#rocketView canvas'));
+}
+
+function setupRocketScene() {
+    const view = document.getElementById('rocketView');
+    const ok = !!(window.RocketScene && RocketScene.mount(view));
+    document.getElementById('rocketFallback').hidden = ok;
+    document.getElementById('rocketTools').hidden = !ok;
+    if (ok) {
+        RocketScene.onPickRocket = id => selectLauncher(id);
+        RocketScene.onPickStage = key => selectStage(key);
+        RocketScene.setData(LAUNCH.launchers);
+        RocketScene.showAll();
+        RocketScene.start();
+    }
+}
+
+function updateRocketButtons() {
+    const all = document.getElementById('rocketAllBtn'), stages = document.getElementById('rocketStagesBtn');
+    if (!all || !stages || !rocketsReady()) return;
+    all.classList.toggle('active', RocketScene.mode === 'all');
+    stages.disabled = !selectedLauncher;
+    stages.classList.toggle('active', RocketScene.exploded);
+    stages.textContent = RocketScene.exploded ? '↺ Собрать обратно' : '✂ Разобрать по ступеням';
+    setText('rocketCaption', RocketScene.mode === 'all' ? 'Все в одном масштабе · нажмите на ракету'
+        : RocketScene.exploded ? 'Нажмите на подпись, чтобы узнать о ступени' : 'Потяните, чтобы повернуть · колесо — приблизить');
+}
+
+function showAllRockets() {
+    if (!rocketsReady()) return;
+    RocketScene.showAll();
+    renderRocketData(null);
+    updateRocketButtons();
+}
+
+function toggleStages() {
+    if (!rocketsReady() || !selectedLauncher) return;
+    const wasAll = RocketScene.mode === 'all';
+    if (wasAll) { RocketScene.show(selectedLauncher); renderRocketData(selectedLauncher); }
+    const on = wasAll || !RocketScene.exploded;
+    RocketScene.explode(on);
+    if (!on) selectStage(null);
+    updateRocketButtons();
+}
+
+// Открыть в списке нужную ступень и подсветить её в 3D (повторный выбор закрывает)
+function selectStage(key) {
+    const rows = [...document.querySelectorAll('.rk-stage')];
+    const row = rows.find(r => r.dataset.key === key);
+    const open = !!row && !row.classList.contains('open');
+    rows.forEach(r => {
+        const on = open && r === row;
+        r.classList.toggle('open', on);
+        r.querySelector('.rk-stage-body').hidden = !on;
+        r.querySelector('.rk-stage-head').setAttribute('aria-expanded', on);
+    });
+    if (!rocketsReady()) return;
+    if (open && RocketScene.mode === 'one' && !RocketScene.exploded) RocketScene.explode(true);
+    RocketScene.highlight(open ? key : null);
+    updateRocketButtons();
+}
+
+const twr = v => v.liftoff_thrust_tf / v.liftoff_mass_t;     // тяговооружённость: тяга (тс) на вес (т)
+
+// Панель под ракетой: без выбора — сравнение всех четырёх, с выбором — паспорт ракеты и её ступени
+function renderRocketData(id) {
+    const box = document.getElementById('rocketData');
+    if (!box || !LAUNCH || !LAUNCH.enabled) return;
+    const l = id && LAUNCH.launchers[id];
+    if (!l || !l.vehicle) { box.replaceChildren(...rocketCompare()); return; }
+    const v = l.vehicle;
+
+    const head = el('div', 'rk-head');
+    head.append(el('h3', '', l.name), el('p', '', l.tagline));
+
+    const stats = el('div', 'rk-stats');
+    [['Высота', `${num(v.height_m, 1)} м`, ''], ['Стартовая масса', `${num(v.liftoff_mass_t, 0)} т`, ''],
+        ['Тяга у Земли', `${num(v.liftoff_thrust_tf, 0)} тс`, ''], ['Тяга / вес', num(twr(v)), `${num(v.liftoff_thrust_tf, 0)} ÷ ${num(v.liftoff_mass_t, 0)}`]
+    ].forEach(([k, val, sub]) => {
+        const tile = el('div', 'rk-stat');
+        tile.append(el('span', '', k), el('b', '', val));
+        if (sub) tile.append(el('small', '', sub));
+        stats.append(tile);
+    });
+    const why = el('p', 'rk-explain', `На старте двигатели толкают с силой ${num(v.liftoff_thrust_tf, 0)} тс, а ракета весит ${num(v.liftoff_mass_t, 0)} т. ` +
+        `Тяга больше веса в ${num(twr(v))} раза, поэтому ракета отрывается от стола. Будь это число меньше 1, она бы не взлетела.`);
+
+    const rec = l.orbits[selectedOrbit];
+    const orbit = el('p', 'rk-orbit' + (rec ? '' : ' none'), rec ? `Цифра для ${selectedOrbit}: ${rec.basis}` : `⛔ На ${selectedOrbit} не выводит. ${l.unreachable_note || ''}`);
+
+    const meta = el('dl', 'rk-meta');
+    [['Старт', l.sites.join(', ')], ['Разгонный блок', l.upper_stage],
+        ['Обтекатель', l.fairing.diameter_m ? `Ø ${num(l.fairing.diameter_m)} м` : 'размер не указан в источнике'],
+        ['Как устроена', v.layout_fact]
+    ].forEach(([k, val]) => { if (val) meta.append(el('dt', '', k), el('dd', '', val)); });
+
+    const legend = el('div', 'rk-legend');
+    legend.append(el('h4', '', 'Ступени'));
+    [...new Set(v.stages.map(s => s.fuel))].forEach(f => legend.append(el('span', 'rk-fuel ' + f, FUEL_RU[f])));
+
+    const list = el('div', 'rk-stages');
+    v.stages.forEach(s => list.append(stageRow(s)));
+
+    const note = el('p', 'rk-note', 'Удельный импульс показывает, насколько экономен двигатель: чем он больше, тем меньше топлива нужно на тот же разгон. ' +
+        'Доля топлива — какая часть массы ступени сгорает по дороге.' + [v.height_note, v.mass_note].filter(Boolean).map(t => ' ' + t).join(''));
+    const src = el('button', 'src-link', 'Откуда эти цифры');
+    src.type = 'button';
+    src.onclick = () => openLauncherSources(id);
+
+    box.replaceChildren(head, stats, why, orbit, meta, legend, list, note, src);
+}
+
+function stageRow(s) {
+    const row = el('div', 'rk-stage');
+    row.dataset.key = s.key;
+    const head = el('button', 'rk-stage-head');
+    head.type = 'button';
+    head.setAttribute('aria-expanded', 'false');
+    head.append(el('i', 'rk-dot ' + s.fuel), el('span', 'rk-stage-title', s.title), el('span', 'rk-stage-engine', (s.count ? `${s.count} шт. · ` : '') + s.engines));
+    head.onclick = () => selectStage(s.key);
+
+    const body = el('dl', 'rk-stage-body');
+    body.hidden = true;
+    const add = (k, val) => { if (val) body.append(el('dt', '', k), el('dd', '', val)); };
+    add('Топливо', s.propellant);
+    add('Тяга', s.thrust);
+    add('Удельный импульс', s.isp);
+    add('Время работы', s.burn_s ? `${num(s.burn_s)} с` : '');
+    const length = s.length_m !== undefined ? `длина ${num(s.length_m)} м` : 'длина в источнике не названа';
+    const width = s.diameter_m !== undefined ? `диаметр ${num(s.diameter_m)} м` : 'диаметр не назван';
+    add('Размер', `${length}, ${width}`);
+    const mass = [s.full_t ? `с топливом ${num(s.full_t, 3)} т` : '', s.dry_t ? `пустая ${num(s.dry_t, 3)} т` : ''].filter(Boolean).join(', ');
+    add('Масса' + (s.count ? ' одного блока' : ''), mass);
+    if (s.full_t && s.dry_t) add('Доля топлива', `${num((s.full_t - s.dry_t) / s.full_t * 100, 1)}% = (${num(s.full_t, 3)} − ${num(s.dry_t, 3)}) ÷ ${num(s.full_t, 3)}`);
+    add('Интересно', s.fact);
+    add('Оговорка', s.note);
+    const source = LAUNCH.sources[s.source];
+    if (source && /^https:\/\//.test(source.url)) {
+        const a = el('a', '', source.title + ' ↗');
+        a.href = source.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        const dd = el('dd');
+        dd.append(a);
+        body.append(el('dt', '', 'Источник'), dd);
+    }
+    row.append(head, body);
+    return row;
+}
+
+function rocketCompare() {
+    const table = el('table', 'rk-compare');
+    const header = el('tr');
+    ['Ракета', 'Высота, м', 'Масса, т', 'Тяга, тс', 'Тяга / вес'].forEach(t => header.append(el('th', '', t)));
+    table.append(header);
+    Object.entries(LAUNCH.launchers).forEach(([id, l]) => {
+        if (!l.vehicle) return;
+        const v = l.vehicle, tr = el('tr', id === selectedLauncher ? 'selected' : '');
+        tr.tabIndex = 0;
+        tr.onclick = () => selectLauncher(id);
+        tr.onkeydown = e => { if (e.key === 'Enter') selectLauncher(id); };
+        [l.short, num(v.height_m, 1), num(v.liftoff_mass_t, 0), num(v.liftoff_thrust_tf, 0), num(twr(v))].forEach(t => tr.append(el('td', '', t)));
+        table.append(tr);
+    });
+    return [el('h4', 'rk-compare-title', 'Четыре ракеты в цифрах'), table,
+        el('p', 'rk-explain', 'Чтобы взлететь, тяге нужно быть больше веса ракеты: «тяга / вес» должна быть больше 1. ' +
+            'Почти всё, что вы видите на картинке, это топливо. Выберите ракету и разберите её по ступеням.')];
 }
 
 function updateCarrierSummary() {
@@ -1106,8 +1280,9 @@ function openDeployerSources() {
 
 function openLauncherSources(id) {
     const l = LAUNCH.launchers[id], rec = l.orbits[selectedOrbit];
+    const v = l.vehicle;
     openSources(l.name, rec ? `${selectedOrbit}: ${rec.basis}` : (l.unreachable_note || ''),
-        [rec ? rec.source : [], l.fairing.source, l.flown_source]);
+        [rec ? rec.source : [], l.fairing.source, l.flown_source, v ? v.source : [], v ? v.stages.map(s => s.source) : []]);
 }
 
 // ============================================================
@@ -1159,7 +1334,7 @@ async function launchSatellite() {
     if (!selectedOrbit) return;
     const withCarrier = !!(LAUNCH && LAUNCH.enabled);
     if (withCarrier && (!selectedLauncher || !selectedDeployer)) return;
-    if (window.DeployerScene) DeployerScene.stop();
+    stopCarrierScenes();
     document.getElementById('orbitScreen').style.display = 'none';
     document.getElementById('carrierScreen').style.display = 'none';
     document.getElementById('launchScreen').style.display = 'flex';
@@ -1619,11 +1794,12 @@ function returnToCarrierAfterFailure() {
     document.getElementById('carrierScreen').style.display = 'flex';
     renderLauncherCards();
     if (window.DeployerScene) DeployerScene.start();
+    if (window.RocketScene) RocketScene.start();
     updateCarrierSummary();
 }
 
 function resetAll() {
-    if (window.DeployerScene) DeployerScene.stop();
+    stopCarrierScenes();
     selectedLauncher = selectedDeployer = null;
     document.getElementById('carrierScreen').style.display = 'none';
     // Сцену НЕ пересоздаём: renderer, обработчики и цикл animate() живут всю сессию.
