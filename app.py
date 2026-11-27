@@ -405,7 +405,53 @@ def validate_launch_catalog(doc, types, orbits):
             p.append("ascent.losses_kms: два числа по возрастанию")
         else:
             check_sources("ascent.source", a.get("source"))
+    if "cosmodromes" in doc:
+        _check_cosmodromes(p, doc, check_sources)
     return p
+
+
+TERRAINS = {"taiga", "forest", "desert"}   # картинка местности на экране космодрома (условный вид)
+
+
+def _check_cosmodromes(p, doc, check_sources):
+    """Космодромы для глобуса: координаты, факты с источниками и согласованность с площадками носителей."""
+    cos = doc["cosmodromes"]
+    if not (isinstance(cos, dict) and cos):
+        p.append("cosmodromes: непустой объект")
+        return
+    names = []
+    for cid, c in cos.items():
+        w = f"cosmodromes.{cid}"
+        if not isinstance(c, dict):
+            p.append(f"{w} должен быть объектом")
+            continue
+        for k in ("name", "country", "place", "terrain_text"):
+            if not _text(c.get(k)):
+                p.append(f"{w}.{k}")
+        names.append(c.get("name"))
+        if not (_is_num(c.get("lat")) and -90 <= c["lat"] <= 90):
+            p.append(f"{w}.lat: широта от -90 до 90")
+        if not (_is_num(c.get("lon")) and -180 <= c["lon"] <= 180):
+            p.append(f"{w}.lon: долгота от -180 до 180")
+        if c.get("terrain") not in TERRAINS:
+            p.append(f"{w}.terrain: один из {sorted(TERRAINS)}")
+        if not (isinstance(c.get("facts"), list) and c["facts"] and all(_text(x) for x in c["facts"])):
+            p.append(f"{w}.facts: непустой список строк")
+        check_sources(f"{w}.source", c.get("source"))
+    # каждая площадка носителя должна быть на глобусе, а площадка у цифры — среди площадок этого носителя
+    for lid, l in doc["launchers"].items():
+        sites = l.get("sites") or []
+        for s in sites:
+            if s not in names:
+                p.append(f"launchers.{lid}.sites: «{s}» нет в cosmodromes")
+        for o, rec in (l.get("orbits") or {}).items():
+            if rec.get("site") is not None and rec["site"] not in sites:
+                p.append(f"launchers.{lid}.orbits.{o}.site: «{rec['site']}» не входит в площадки носителя")
+    globe = doc.get("globe")
+    if not (isinstance(globe, dict) and _text(globe.get("texture")) and _text(globe.get("credit"))):
+        p.append("globe: нужны texture и credit")
+    else:
+        check_sources("globe.source", globe.get("source"))
 
 
 def load_json(path, what):
@@ -454,7 +500,9 @@ if os.path.exists(LAUNCHERS_FILE):
         raise CatalogError("launchers.json не прошёл проверку:\n  - " + "\n  - ".join(_launch_problems))
     launch_meta = {"version": _launch_doc.get("version", 1),
                    **{k: _launch_doc[k] for k in ("checked", "intro", "game_rules")},
-                   "ascent": _launch_doc.get("ascent")}
+                   "ascent": _launch_doc.get("ascent"),
+                   "cosmodromes": _launch_doc.get("cosmodromes"),
+                   "globe": _launch_doc.get("globe")}
     launch_sources, launchers_db, deployers_db = _launch_doc["sources"], _launch_doc["launchers"], _launch_doc["deployers"]
 else:
     print(f"⚠️ Не найден launchers.json ({LAUNCHERS_FILE}) — запуск без выбора носителя и выпускателя.")
@@ -776,6 +824,17 @@ def calculate():
                                f"Обновите страницу (Ctrl+F5) и выберите выпускатель.")
         launcher_id, deployer_id = launcher_id.strip(), deployer_id.strip()
 
+    # 9. Космодром (необязателен): если прислан, он должен быть из каталога, а носитель — летать с него
+    site_name = None
+    site = data.get('site')
+    if launch_enabled and site is not None:
+        cosmodromes = launch_meta.get("cosmodromes") or {}
+        if not isinstance(site, str) or site not in cosmodromes:
+            return bad_request(f"❌ Неизвестный космодром: {site}")
+        site_name = cosmodromes[site]["name"]
+        if site_name not in launchers_db[launcher_id]["sites"]:
+            return bad_request(f"❌ «{launchers_db[launcher_id]['short']}» не летает с космодрома {site_name}")
+
     # === РАСЧЁТ (та же физика, что в computeTelemetry() на клиенте) ===
     orbit_data = orbit_presets[orbit]
     max_mass = type_limits[sat_type]
@@ -920,9 +979,11 @@ def calculate():
             "launcher": launcher_id, "launcher_name": lau["name"], "launcher_short": lau["short"],
             "deployer": deployer_id, "deployer_name": dep["name"], "deployer_short": dep["short"],
             "capacity_kg": cap, "capacity_kind": rec["kind"],
-            "share_pct": round(wet_mass / cap * 100, 2) if cap else None
+            "share_pct": round(wet_mass / cap * 100, 2) if cap else None,
+            "site_name": site_name
         }
-        message = (f"✅ Успех! Спутник типа «{type_ru}» доставлен носителем «{lau['short']}» на орбиту {orbit} "
+        from_site = f" с космодрома {site_name}" if site_name else ""
+        message = (f"✅ Успех! Спутник типа «{type_ru}» доставлен носителем «{lau['short']}»{from_site} на орбиту {orbit} "
                    f"и отделён от выпускателя «{dep['short']}»: все проверки пройдены!")
 
     margin_pct = (balance / load) * 100 if load > 0 else 0.0

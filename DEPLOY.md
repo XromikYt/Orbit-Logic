@@ -15,7 +15,8 @@ orbit-logic/
     ├── index.html, style.css, app.js, launch-scene.js конструктор
     ├── models3d.js, deployers3d.js, rockets3d.js       3D-модели спутников, выпускателей и ракет
     ├── stagelab.js                                     расчёт «Почему ракете нужны ступени»
-    └── img/            картинки модулей и спутников
+    ├── globe3d.js, cosmo.js                            Земля с космодромами и расчёт пуска
+    └── img/            картинки модулей и спутников, earth/earth_4096.jpg (снимок NASA)
 ```
 
 Адреса после публикации:
