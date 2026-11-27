@@ -1,6 +1,6 @@
 // ====================================================================
 //  ORBIT LOGIC — cosmo.js
-//  Экран «Откуда запускаем»: большая Земля с описанием → подлёт к космодрому → «Место взлёта».
+//  Экран «Откуда запускаем»: Земля на весь экран → нажатие → подлёт и выезжающая панель → «Место взлёта».
 //  Космодромы и факты — launchers.json (cosmodromes), 3D — globe3d.js.
 //
 //  Что считается (упрощённо, для круговой орбиты):
@@ -43,6 +43,7 @@
 
     let incTarget = null;           // выбранное наклонение для низкой орбиты
     let current = null;             // id космодрома на экране (null — вся Земля)
+    let panelOpen = false;          // выехала ли панель
 
     const cosmo = id => LAUNCH.cosmodromes[id];
     const rocketsOf = id => Object.entries(LAUNCH.launchers).filter(([, l]) => l.sites.includes(cosmo(id).name));
@@ -91,11 +92,74 @@
         if (window.GlobeScene) GlobeScene.setOrbit({inclination: o.inclination, radius: o.radius, site: current ? cosmo(current) : null});
     }
 
-    // ---------- общий вид ----------
-    function renderOverview() {
+    // ---------- панель, которая выезжает поверх Земли ----------
+    const byId = id => document.getElementById(id);
+
+    // сколько экрана закрывает панель — на столько сдвигается Земля
+    function insets() {
+        if (!panelOpen) return {right: 0, bottom: 0, top: 0};
+        const panel = byId('gsPanel');
+        if (window.matchMedia('(max-width: 900px)').matches) {                // то же условие — в style.css
+            return {right: 0, bottom: panel.offsetHeight, top: byId('gsTop').offsetHeight - 16};
+        }
+        return {right: panel.offsetWidth + 24, bottom: 0, top: 0};
+    }
+
+    function setPanel(open, immediate) {
+        panelOpen = open;
+        byId('gsPanel').classList.toggle('open', open);
+        byId('globeScreen').classList.toggle('panel-open', open);
+        if (window.GlobeScene) GlobeScene.setInset(insets(), immediate);
+        showTip(null);
+    }
+
+    function buildDock() {
+        const chip = (key, title, sub, action) => {
+            const b = el('button', 'gs-chip');
+            b.type = 'button';
+            b.dataset.key = key;
+            b.append(el('b', '', title), el('span', '', sub));
+            b.onclick = action;
+            return b;
+        };
+        byId('gsDock').replaceChildren(
+            ...Object.entries(LAUNCH.cosmodromes).map(([id, c]) => chip(id, c.name, latText(c.lat), () => openSite(id))),
+            chip('earth', 'О Земле', 'почему важно место', openEarth));
+    }
+
+    function markDock(key) {
+        byId('gsDock').querySelectorAll('.gs-chip').forEach(b => {
+            const on = b.dataset.key === key;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', String(on));
+        });
+    }
+
+    function overviewTitle() {
+        setText('gsTitle', 'Откуда запускаем?');
+        setText('gsSub', `Орбита ${selectedOrbit}. Выберите космодром. Нажмите на саму Землю, чтобы узнать о ней.`);
+        byId('gsAllBtn').hidden = true;
+    }
+
+    // ---------- вся Земля на весь экран, панель спрятана ----------
+    // reset — открыли экран заново: вернуть общий вид и перерисовать кольцо
+    function showWhole(reset) {
+        const leaving = reset || current !== null;
         current = null;
         incTarget = null;
-        const panel = document.getElementById('gsPanel');
+        setPanel(false);
+        markDock(null);
+        overviewTitle();
+        if (!leaving) return;                                  // просто закрыли рассказ о Земле: вид не трогаем
+        if (window.GlobeScene) GlobeScene.showAll();
+        drawOrbit();
+    }
+
+    // ---------- рассказ о Земле ----------
+    function openEarth() {
+        const leaving = current !== null;
+        current = null;
+        incTarget = null;
         const orbitKm = orbitPresets[selectedOrbit].height / 1000;
         const head = el('div');
         head.append(el('h2', 'gs-h', 'Земля'),
@@ -118,12 +182,16 @@
             b.onclick = () => openSite(id);
             list.append(b);
         });
-        panel.replaceChildren(head, stats, formula, el('h3', 'gs-sub', 'Выберите космодром'), list);
-        setText('gsTitle', 'Откуда запускаем?');
-        setText('gsSub', `Орбита ${selectedOrbit}. Нажмите на красную точку на Земле или на космодром в списке.`);
-        document.getElementById('gsAllBtn').hidden = true;
-        if (window.GlobeScene) GlobeScene.showAll();
-        drawOrbit();
+        byId('gsPanelBody').replaceChildren(head, stats, formula, el('h3', 'gs-sub', 'Выберите космодром'), list);
+        byId('gsPanelFoot').replaceChildren();
+        byId('gsPanelBody').scrollTop = 0;
+        overviewTitle();
+        markDock('earth');
+        setPanel(true);
+        if (leaving) {
+            if (window.GlobeScene) GlobeScene.showAll();
+            drawOrbit();
+        }
     }
 
     // ---------- космодром ----------
@@ -134,15 +202,17 @@
         incTarget = selectedOrbit === 'LEO' ? c.lat : null;       // начинаем с самого малого прямого наклонения: пуск ровно на восток
         setText('gsTitle', `Космодром ${c.name}`);
         setText('gsSub', `${c.country} · ${c.place}`);
-        document.getElementById('gsAllBtn').hidden = false;
-        if (window.GlobeScene) GlobeScene.focus(id);
+        byId('gsAllBtn').hidden = false;
         renderSite(id);
+        byId('gsPanelBody').scrollTop = 0;
+        markDock(id);
+        setPanel(true);
+        if (window.GlobeScene) GlobeScene.focus(id);
         drawOrbit();
-        document.getElementById('gsPanel').scrollTop = 0;
     }
 
     function renderSite(id) {
-        const c = cosmo(id), panel = document.getElementById('gsPanel');
+        const c = cosmo(id);
 
         const art = el('figure', 'gs-art');
         art.innerHTML = terrainSVG(c.terrain);                                       // статичная разметка из кода
@@ -174,7 +244,8 @@
         go.type = 'button';
         go.onclick = () => goToLaunchSite(id);
 
-        panel.replaceChildren(art, calc, el('h3', 'gs-sub', 'О космодроме'), facts, src, el('h3', 'gs-sub', 'Отсюда летают'), rockets, go);
+        byId('gsPanelBody').replaceChildren(art, calc, el('h3', 'gs-sub', 'О космодроме'), facts, src, el('h3', 'gs-sub', 'Отсюда летают'), rockets);
+        byId('gsPanelFoot').replaceChildren(go);                                     // кнопка видна всегда, не надо листать
         renderCalc(id);
     }
 
@@ -265,19 +336,40 @@
         screen.style.display = 'flex';
         screen.scrollTop = 0;
         setText('gsCredit', (LAUNCH.globe && LAUNCH.globe.credit) || '');
+        setPanel(false, true);
 
         const viewBox = document.getElementById('globeView');
         const ok = !!(window.GlobeScene && GlobeScene.mount(viewBox, LAUNCH.globe.texture));
         document.getElementById('gsFallback').hidden = ok;
         if (ok) {
             GlobeScene.onPick = openSite;
+            GlobeScene.onTap = tapGlobe;
             GlobeScene.onHover = showTip;
             GlobeScene.setData(LAUNCH.cosmodromes);
             GlobeScene.start();
         }
-        if (siteId && cosmo(siteId)) openSite(siteId);
-        else renderOverview();
+        buildDock();
+        showWhole(true);
+        if (siteId && cosmo(siteId)) {
+            void byId('gsPanel').offsetWidth;                  // чтобы панель выехала, а не появилась рывком
+            openSite(siteId);
+        }
     }
+
+    // нажали не на космодром: Земля открывает рассказ о ней, пустое небо закрывает панель
+    function tapGlobe(ll) {
+        if (!panelOpen) { if (ll) openEarth(); return; }
+        if (!ll) showWhole();
+        else showTip(ll);                                      // на телефоне подсказка появляется по касанию
+    }
+
+    document.addEventListener('keydown', e => {
+        if (e.key !== 'Escape' || !panelOpen || document.querySelector('dialog[open]')) return;
+        if (byId('globeScreen').style.display !== 'none') showWhole();
+    });
+    window.addEventListener('resize', () => {
+        if (panelOpen && window.GlobeScene) GlobeScene.setInset(insets());
+    });
 
     function showTip(ll) {
         const tip = document.getElementById('glTip');
@@ -285,8 +377,8 @@
         if (!ll) { tip.hidden = true; return; }
         tip.hidden = false;
         tip.textContent = `${latText(ll.lat)} · помощь вращения ${f(rotationAt(ll.lat))} м/с`;
-        const box = document.getElementById('globeView').getBoundingClientRect();
-        tip.style.transform = `translate(${Math.round(Math.min(ll.x + 14, box.width - tip.offsetWidth - 6))}px, ${Math.round(Math.max(6, ll.y - 34))}px)`;
+        const width = document.getElementById('globeView').getBoundingClientRect().width - insets().right;
+        tip.style.transform = `translate(${Math.round(Math.min(ll.x + 14, width - tip.offsetWidth - 6))}px, ${Math.round(Math.max(6, ll.y - 34))}px)`;
     }
 
     function close() {
@@ -307,5 +399,5 @@
         document.getElementById('orbitScreen').style.display = 'flex';
     }
 
-    window.Cosmo = {open, close, backToOrbit, showAll: renderOverview, openSite, launchMath, speedAt, rotationAt, equatorSpeed: V_EQ};
+    window.Cosmo = {open, close, backToOrbit, showAll: () => showWhole(), openSite, openEarth, launchMath, speedAt, rotationAt, equatorSpeed: V_EQ};
 })();

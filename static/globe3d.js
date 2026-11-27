@@ -9,10 +9,13 @@
 //  поэтому на общем виде видно, как Земля поворачивается под орбитой.
 //  Высота низкой орбиты нарисована в масштабе, средняя и геостационарная — сжато (об этом подпись).
 //
+//  Полотно занимает весь экран. Когда поверх выезжает панель, setInset() сообщает, сколько
+//  пикселей она закрыла, и Земля плавно переезжает в середину свободной части.
+//
 //  Интерфейс (window.GlobeScene):
 //    mount(element, textureUrl), setData(cosmodromes), showAll(), focus(id),
-//    setOrbit({inclination, radius, site}), start(), stop(),
-//    onPick(id), onHover({lat, lon, x, y} | null)
+//    setOrbit({inclination, radius, site}), setInset({right, bottom, top}, immediate), start(), stop(),
+//    onPick(id), onTap({lat, lon, x, y} | null — мимо Земли), onHover({lat, lon, x, y} | null)
 // ====================================================================
 (function () {
     'use strict';
@@ -25,12 +28,15 @@
     const vecToLL = v => ({lat: Math.asin(v.y / v.length()) / D2R, lon: Math.atan2(-v.z, v.x) / D2R});
     const spinFor = lon => -Math.PI / 2 - lon * D2R;       // поворот Земли, при котором долгота lon смотрит на камеру
     const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
+    const ALL_DIST = 4.4, SITE_DIST = 2.55;              // расстояние камеры: вся Земля и подлёт к космодрому
+    const inset = {right: 0, bottom: 0, top: 0};         // сколько пикселей закрыто поверх Земли
+    const shown = {right: 0, bottom: 0, top: 0};         // то же, но догоняет плавно
 
     let host = null, labelBox = null, renderer = null, scene = null, camera = null;
-    let view = null, spinGroup = null, orbitGroup = null, earthMesh = null, satDot = null, gapLine = null;
+    let view = null, spinGroup = null, orbitGroup = null, earthMesh = null, satDot = null;
     let sites = {}, markers = {}, labels = {};
     let raf = 0, last = 0, time = 0;
-    let spin = spinFor(75), viewYaw = 0, pitch = 40 * D2R, dist = 3.35, zoom = 1;
+    let spin = spinFor(75), viewYaw = 0, pitch = 40 * D2R, dist = ALL_DIST, zoom = 1;
     let goal = null;                       // куда плывёт камера: {spin, yaw, pitch, dist}
     let focused = null, satAngle = 0, orbitRadius = 1.063;
     let down = null, dragging = false, lastDrag = -1e9, hovering = false;
@@ -75,7 +81,6 @@
             c.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
         });
         satDot = null;
-        gapLine = null;
     }
 
     // inclination — наклонение, градусы; radius — радиус кольца в радиусах Земли; site — {lat, lon}, над которым провести плоскость
@@ -85,6 +90,7 @@
         if (!o) return;
         const inc = o.inclination, r = o.radius;
         orbitRadius = r;
+        if (!focused && goal) goal.dist = ALL_DIST + (r - 1.063) * 1.6;             // для высоких орбит чуть дальше, чтобы кольцо поместилось
         const baseSpin = o.site ? spinFor(o.site.lon) : spin;
         let node = -30;                                                            // долгота восходящего узла в земных координатах
         if (o.site && inc > 0.01) {
@@ -104,16 +110,19 @@
         nodeGroup.add(tilt);
         orbitGroup.add(nodeGroup);
 
-        // орбита не дотягивается до широты космодрома: показываем зазор по меридиану
+        // орбита не дотягивается до широты космодрома: показываем зазор по меридиану цепочкой мелких точек
         if (o.site && Math.abs(o.site.lat) > Math.min(inc, 180 - inc) + 0.6) {
-            const top = Math.min(inc, 180 - inc), pts = [];
-            for (let i = 0; i <= 24; i++) pts.push(llToVec(top + (o.site.lat - top) * i / 24, o.site.lon, r));
+            const top = Math.min(inc, 180 - inc), span = o.site.lat - top;
+            const count = Math.max(2, Math.round(Math.abs(span) * D2R / 0.018));
             const holder = new THREE.Group();
             holder.rotation.y = baseSpin;
-            gapLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
-                new THREE.LineDashedMaterial({color: 0xffc933, dashSize: 0.012, gapSize: 0.008}));
-            gapLine.computeLineDistances();
-            holder.add(gapLine);
+            const shape = new THREE.SphereGeometry(0.0028, 10, 8);
+            const paint = new THREE.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.85});
+            for (let i = 1; i < count; i++) {                                       // концы заняты кольцом и меткой
+                const dot = new THREE.Mesh(shape, paint);
+                dot.position.copy(llToVec(top + span * i / count, o.site.lon, r));
+                holder.add(dot);
+            }
             orbitGroup.add(holder);
         }
     }
@@ -145,8 +154,14 @@
     function showAll() {
         focused = null;
         zoom = 1;
-        goal = {spin: null, yaw: 0, pitch: 40 * D2R, dist: 3.35};
+        goal = {spin: null, yaw: 0, pitch: 40 * D2R, dist: ALL_DIST};
         Object.values(labels).forEach(b => b.classList.remove('active'));
+    }
+
+    // immediate — без переезда: нужно при открытии экрана
+    function setInset(o, immediate) {
+        Object.keys(inset).forEach(key => { inset[key] = (o && o[key]) || 0; });
+        if (immediate) Object.assign(shown, inset);
     }
 
     function focus(id) {
@@ -154,13 +169,15 @@
         if (!c) return;
         focused = id;
         zoom = 1;
-        goal = {spin: spinFor(c.lon), yaw: 0, pitch: c.lat * D2R, dist: 2.05};
+        goal = {spin: spinFor(c.lon), yaw: 0, pitch: c.lat * D2R, dist: SITE_DIST};
         Object.entries(labels).forEach(([k, b]) => b.classList.toggle('active', k === id));
     }
 
     // ---------- кадр ----------
     function placeLabels() {
         const w = host.clientWidth, h = host.clientHeight;
+        // подписи не показываем под панелью, под заголовком и под кнопками внизу
+        const right = w - inset.right, top = Math.max(inset.top, 132), bottom = h - (inset.bottom || 70);
         const placed = [];
         Object.entries(markers).forEach(([id, m]) => {
             m.getWorldPosition(tmp);
@@ -169,7 +186,7 @@
             const b = labels[id];
             tmp.project(camera);
             const x = (tmp.x + 1) / 2 * w, y = (1 - tmp.y) / 2 * h;
-            const visible = facing > 0.12 && x > -20 && x < w + 20 && y > -20 && y < h + 20;
+            const visible = facing > 0.12 && x > -20 && x < right && y > top && y < bottom;
             b.style.visibility = visible ? 'visible' : 'hidden';
             if (visible) placed.push({b, x, y});
         });
@@ -179,7 +196,7 @@
             const bw = p.b.offsetWidth || 90, bh = p.b.offsetHeight || 26;
             const y = Math.max(floor, p.y - bh - 12);
             floor = y + bh + 3;
-            const x = Math.max(4, Math.min(w - bw - 4, p.x + 12));
+            const x = Math.max(4, Math.min(right - bw - 4, p.x + 12));
             p.b.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
         });
     }
@@ -210,8 +227,13 @@
             satAngle += dt * 0.55;
             satDot.position.set(Math.cos(satAngle) * orbitRadius, 0, -Math.sin(satAngle) * orbitRadius);
         }
-        const narrow = Math.max(1, 1.08 / camera.aspect);
-        camera.position.set(0, 0, 1 + (dist - 1) * narrow * zoom);
+        Object.keys(shown).forEach(key => { shown[key] += (inset[key] - shown[key]) * k; });
+        const w = host.clientWidth || 1, h = host.clientHeight || 1;
+        const freeW = Math.max(80, w - shown.right), freeH = Math.max(80, h - shown.bottom - shown.top);
+        const fit = h / Math.max(80, Math.min(freeH, freeW / 1.08));                // чтобы Земля помещалась в свободную часть
+        // сдвигаем кадр, а не камеру: Земля встаёт в середину свободной части без перекоса
+        camera.setViewOffset(w, h, shown.right / 2, (shown.bottom - shown.top) / 2, w, h);
+        camera.position.set(0, 0, 1 + (dist - 1) * fit * zoom);
         camera.lookAt(0, 0, 0);
         scene.updateMatrixWorld();
         renderer.render(scene, camera);
@@ -276,7 +298,7 @@
             if (down && e.type === 'pointerup' && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6) {
                 const ll = hit(e), id = ll && nearestSite(ll);
                 if (id && api.onPick) api.onPick(id);
-                else if (ll && api.onHover) api.onHover(ll);                       // на телефоне подсказка появляется по касанию
+                else if (api.onTap) api.onTap(ll || null);
             }
             if (down) lastDrag = performance.now();
             down = null;
@@ -293,6 +315,7 @@
 
     const api = {
         onPick: null,
+        onTap: null,
         onHover: null,
 
         mount(el, textureUrl) {
@@ -349,7 +372,7 @@
             return true;
         },
 
-        setData, setOrbit, showAll, focus,
+        setData, setOrbit, setInset, showAll, focus,
 
         start() {
             if (raf || !renderer) return;

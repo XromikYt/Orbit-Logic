@@ -434,22 +434,26 @@
 
     <!-- ЭКРАН «ОТКУДА ЗАПУСКАЕМ»: Земля и космодромы (cosmo.js, 3D — globe3d.js) -->
     <div id="globeScreen" class="orbit-screen globe-screen" style="display: none;">
-        <div class="gs-top">
+        <div class="gs-view" id="globeView">
+            <div class="gs-fallback" id="gsFallback" hidden>3D-Земля не загрузилась: выберите космодром внизу экрана.</div>
+            <div class="gl-tip" id="glTip" hidden></div>
+        </div>
+        <div class="gs-top" id="gsTop">
             <button type="button" class="back-btn" onclick="Cosmo.backToOrbit()">← К орбите</button>
             <div class="gs-title"><h1 id="gsTitle">Откуда запускаем?</h1><p id="gsSub"></p></div>
             <button type="button" class="back-btn" id="gsAllBtn" onclick="Cosmo.showAll()" hidden>Вся Земля</button>
         </div>
-        <div class="gs-layout">
-            <div class="gs-stage">
-                <div class="gs-view" id="globeView">
-                    <div class="gs-fallback" id="gsFallback" hidden>3D-Земля не загрузилась: выберите космодром в списке.</div>
-                    <div class="gl-tip" id="glTip" hidden></div>
-                    <div class="gs-credit" id="gsCredit"></div>
-                </div>
-                <p class="gs-caption"><span id="gsOrbitNote"></span> Потяните, чтобы повернуть; колесо мыши приближает.</p>
-            </div>
-            <aside class="gs-panel" id="gsPanel"></aside>
+        <div class="gs-bottom">
+            <nav class="gs-dock" id="gsDock" aria-label="Космодромы"></nav>
+            <p class="gs-caption"><span id="gsOrbitNote"></span> Потяните, чтобы повернуть; колесо мыши приближает.</p>
+            <p class="gs-credit" id="gsCredit"></p>
         </div>
+        <!-- панель спрятана за краем экрана и выезжает по нажатию -->
+        <aside class="gs-panel" id="gsPanel" aria-label="Сведения">
+            <button type="button" class="gs-close" onclick="Cosmo.showAll()" aria-label="Закрыть панель">✕</button>
+            <div class="gs-panel-body" id="gsPanelBody"></div>
+            <div class="gs-panel-foot" id="gsPanelFoot"></div>
+        </aside>
     </div>
 
     <!-- ЭКРАН ВЫБОРА ВЫПУСКАТЕЛЯ И НОСИТЕЛЯ (данные — launchers.json через GET /launchers; 3D — deployers3d.js) -->
