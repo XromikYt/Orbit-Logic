@@ -66,6 +66,8 @@ revealOnScroll();
 // === СЧЁТЧИКИ ===
 const counters = document.querySelectorAll('.counter');
 const animateCounter = (counter) => {
+    if (counter.dataset.animated) return;     // каждое число считаем один раз, иначе оно дёргается
+    counter.dataset.animated = '1';
     const target = +counter.getAttribute('data-target');
     const duration = 2000;
     const startTime = performance.now();
@@ -86,12 +88,6 @@ const animateCounter = (counter) => {
 
     requestAnimationFrame(updateCounter);
 };
-
-window.addEventListener('load', () => {
-    setTimeout(() => {
-        counters.forEach(counter => animateCounter(counter));
-    }, 500);
-});
 
 const counterObserver = new IntersectionObserver((entries) => {
     entries.forEach(entry => {
@@ -129,7 +125,7 @@ if (slider) {
         if (h < 2000) {
             orbitType.textContent = 'LEO (НОО)';
             orbitType.style.color = '#00f0ff';
-        } else if (h < 35000) {
+        } else if (h < 35786) {
             orbitType.textContent = 'MEO (Средняя)';
             orbitType.style.color = '#ffaa00';
         } else {
@@ -139,12 +135,44 @@ if (slider) {
     });
 }
 
+// === ЧИСЛО МОДУЛЕЙ ===
+// Число берём из каталога сервера, чтобы оно не расходилось с modules.json; без ответа остаётся запасной текст
+const modulesCountEl = document.getElementById('modules-count');
+if (modulesCountEl && window.fetch) {
+    fetch('/modules')
+        .then(r => (r.ok ? r.json() : Promise.reject(new Error('catalog'))))
+        .then(catalog => {
+            const n = Object.values(catalog.modules).reduce((sum, list) => sum + Object.keys(list).length, 0);
+            const m10 = n % 10, m100 = n % 100;
+            const word = m10 === 1 && m100 !== 11 ? 'модуль'
+                : (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) ? 'модуля' : 'модулей';
+            modulesCountEl.textContent = `${n} ${word}`;
+        })
+        .catch(() => {});
+}
+
 // === TELEMETRY ISS ===
 let issMap;
 let issMarker;
 let issTrack = [];
 let trackLine;          // линия пройденного пути МКС
 let issCircle;          // круг вокруг МКС
+
+// Трасса пересекает 180-й меридиан: долгота прыгает с +180 на −180, и линия
+// прочерчивалась через всю карту. Разбиваем путь на отрезки в месте скачка.
+function splitTrack(points) {
+    const segments = [];
+    let current = [];
+    points.forEach((p, i) => {
+        if (i > 0 && Math.abs(p[1] - points[i - 1][1]) > 180) {
+            segments.push(current);
+            current = [];
+        }
+        current.push(p);
+    });
+    if (current.length) segments.push(current);
+    return segments;
+}
 
 // Подложки карты по порядку. Esri (спутниковые снимки) из России сейчас не отдаёт тайлы,
 // поэтому, если они не грузятся, переключаемся на OpenStreetMap и запоминаем выбор.
@@ -282,7 +310,7 @@ async function fetchISSPosition() {
             issCircle.setLatLng([lat, lon]);
             issTrack.push([lat, lon]);
             if (issTrack.length > 100) issTrack.shift();
-            trackLine.setLatLngs(issTrack);
+            trackLine.setLatLngs(splitTrack(issTrack));
         }
     } catch (error) {
         console.warn('ISS API недоступен:', error);
