@@ -928,6 +928,7 @@ function showCarrierScreen() {
     renderDeployerTabs();
     renderLauncherCards();
     document.getElementById('carrierRules').replaceChildren(...(LAUNCH.game_rules || []).map(r => el('li', '', r)));
+    document.getElementById('stageLabBtn').hidden = !(window.StageLab && LAUNCH.ascent);
     setupRocketScene();                 // справа — все четыре ракеты в одном масштабе, пока носитель не выбран
     renderRocketData(null);
     updateRocketButtons();
@@ -1126,6 +1127,11 @@ function selectStage(key) {
     if (open && RocketScene.mode === 'one' && !RocketScene.exploded) RocketScene.explode(true);
     RocketScene.highlight(open ? key : null);
     updateRocketButtons();
+}
+
+// «Почему ракете нужны ступени» (stagelab.js): открывается на выбранной ракете
+function openStageLab() {
+    if (window.StageLab && LAUNCH && LAUNCH.enabled) StageLab.open(selectedLauncher, LAUNCH);
 }
 
 const twr = v => v.liftoff_thrust_tf / v.liftoff_mass_t;     // тяговооружённость: тяга (тс) на вес (т)

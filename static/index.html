@@ -470,6 +470,10 @@
                         <div class="rocket-caption" id="rocketCaption"></div>
                     </div>
                 </div>
+                <button type="button" class="lab-cta" id="stageLabBtn" onclick="openStageLab()">
+                    <span class="lab-cta-title">🎓 Почему ракете нужны ступени?</span>
+                    <span class="lab-cta-sub">посчитай по настоящим массам ступеней · формула Циолковского</span>
+                </button>
                 <div class="rocket-data" id="rocketData"></div>
                 <ul class="carrier-rules" id="carrierRules"></ul>
             </section>
@@ -480,6 +484,13 @@
         </div>
         <div class="selected-orbit-info" id="carrierSummary"><p>👆 Выберите носитель</p></div>
     </div>
+
+    <!-- Окно «Почему ракете нужны ступени»: содержимое строит stagelab.js -->
+    <dialog class="module-dialog stage-lab" id="stageLab" aria-labelledby="slTitle">
+        <button type="button" class="module-dialog-close" onclick="StageLab.close()" aria-label="Закрыть">✕</button>
+        <h3 id="slTitle">🎓 Почему ракете нужны ступени</h3>
+        <div id="slBody"></div>
+    </dialog>
 
     <!-- Окно «Откуда эти цифры»: источники носителя или выпускателя -->
     <dialog class="module-dialog source-dialog" id="sourceDialog" aria-labelledby="srcTitle">
@@ -618,6 +629,7 @@
     <script src="models3d.js"></script>
     <script src="deployers3d.js"></script>
     <script src="rockets3d.js"></script>
+    <script src="stagelab.js"></script>
     <script src="app.js"></script>
 
 </body>
