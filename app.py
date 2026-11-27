@@ -245,6 +245,57 @@ def _check_vehicle(p, check_sources, where, v):
             p.append(f"{w}: полная масса должна быть больше сухой")
         check_sources(f"{w}.source", s.get("source"))
 
+    if "calc" in v:
+        _check_calc(p, check_sources, f"{where}.calc", v["calc"], stages)
+
+
+def _check_calc(p, check_sources, where, c, stages):
+    """Числа для расчёта «Почему ракете нужны ступени» (формула Циолковского).
+    Главная проверка: топливо, сожжённое на всех участках, равно топливу ступеней (полная масса − пустая),
+    чтобы участки не разошлись с таблицей ступеней."""
+    if not isinstance(c, dict):
+        p.append(f"{where} должен быть объектом")
+        return
+    for k in ("orbit_km", "inclination_deg"):
+        if not (_is_num(c.get(k)) and c[k] > 0):
+            p.append(f"{where}.{k} должен быть > 0")
+    if not _text(c.get("orbit_text")):
+        p.append(f"{where}.orbit_text")
+    if not (isinstance(c.get("assumptions"), list) and c["assumptions"] and all(_text(x) for x in c["assumptions"])):
+        p.append(f"{where}.assumptions: непустой список строк")
+    check_sources(f"{where}.source", c.get("source"))
+
+    by_key = {s.get("key"): s for s in stages}
+    keys = c.get("stages")
+    if not (isinstance(keys, list) and keys
+            and all(k in by_key and _is_num(by_key[k].get("full_t")) and _is_num(by_key[k].get("dry_t")) for k in keys)):
+        p.append(f"{where}.stages: ключи ступеней, у которых есть full_t и dry_t")
+        return
+    phases = c.get("phases")
+    if not (isinstance(phases, list) and phases and all(isinstance(f, dict) for f in phases)):
+        p.append(f"{where}.phases: непустой список участков")
+        return
+    dropped, burned = [], 0.0
+    for i, f in enumerate(phases):
+        w = f"{where}.phases[{i}]"
+        for k in ("title", "isp_note"):
+            if not _text(f.get(k)):
+                p.append(f"{w}.{k}")
+        for k in ("burn_t", "isp_s"):
+            if not (_is_num(f.get(k)) and f[k] > 0):
+                p.append(f"{w}.{k} должен быть > 0")
+                return
+        burned += f["burn_t"]
+        if not (isinstance(f.get("drop"), list) and all(k in keys for k in f["drop"])):
+            p.append(f"{w}.drop: список ступеней из calc.stages")
+        else:
+            dropped += f["drop"]
+    if len(dropped) != len(set(dropped)):
+        p.append(f"{where}: одна ступень отбрасывается дважды")
+    fuel = sum((by_key[k]["full_t"] - by_key[k]["dry_t"]) * by_key[k].get("count", 1) for k in keys)
+    if abs(fuel - burned) > 0.05:
+        p.append(f"{where}: на участках сожжено {burned:.3f} т, а топлива в ступенях {fuel:.3f} т")
+
 
 def validate_launch_catalog(doc, types, orbits):
     """Проверка launchers.json: носители, выпускатели и источники их данных.
@@ -347,6 +398,13 @@ def validate_launch_catalog(doc, types, orbits):
             p.append(k)
     if not (isinstance(doc.get("game_rules"), list) and all(_text(x) for x in doc["game_rules"])):
         p.append("game_rules: список строк")
+    if "ascent" in doc:                                   # потери при выведении: нужны для вывода «хватает / не хватает»
+        a = doc["ascent"]
+        band = a.get("losses_kms") if isinstance(a, dict) else None
+        if not (isinstance(band, list) and len(band) == 2 and all(_is_num(x) and x > 0 for x in band) and band[0] < band[1]):
+            p.append("ascent.losses_kms: два числа по возрастанию")
+        else:
+            check_sources("ascent.source", a.get("source"))
     return p
 
 
@@ -395,7 +453,8 @@ if os.path.exists(LAUNCHERS_FILE):
     if _launch_problems:
         raise CatalogError("launchers.json не прошёл проверку:\n  - " + "\n  - ".join(_launch_problems))
     launch_meta = {"version": _launch_doc.get("version", 1),
-                   **{k: _launch_doc[k] for k in ("checked", "intro", "game_rules")}}
+                   **{k: _launch_doc[k] for k in ("checked", "intro", "game_rules")},
+                   "ascent": _launch_doc.get("ascent")}
     launch_sources, launchers_db, deployers_db = _launch_doc["sources"], _launch_doc["launchers"], _launch_doc["deployers"]
 else:
     print(f"⚠️ Не найден launchers.json ({LAUNCHERS_FILE}) — запуск без выбора носителя и выпускателя.")
