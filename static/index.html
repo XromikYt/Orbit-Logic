@@ -425,17 +425,37 @@
         </div>
         <div class="orbit-actions">
             <button class="back-btn" onclick="backToAssembly()">← Назад к сборке</button>
-            <button class="fly-btn" id="flyBtn" onclick="proceedFromOrbit()" disabled>Далее: носитель →</button>
+            <button class="fly-btn" id="flyBtn" onclick="proceedFromOrbit()" disabled>Далее: откуда запускаем →</button>
         </div>
         <div class="selected-orbit-info" id="selectedOrbitInfo">
-            <p>👆 Выберите орбиту, чтобы перейти к выбору носителя</p>
+            <p>👆 Выберите орбиту, чтобы перейти к выбору космодрома</p>
+        </div>
+    </div>
+
+    <!-- ЭКРАН «ОТКУДА ЗАПУСКАЕМ»: Земля и космодромы (cosmo.js, 3D — globe3d.js) -->
+    <div id="globeScreen" class="orbit-screen globe-screen" style="display: none;">
+        <div class="gs-top">
+            <button type="button" class="back-btn" onclick="Cosmo.backToOrbit()">← К орбите</button>
+            <div class="gs-title"><h1 id="gsTitle">Откуда запускаем?</h1><p id="gsSub"></p></div>
+            <button type="button" class="back-btn" id="gsAllBtn" onclick="Cosmo.showAll()" hidden>Вся Земля</button>
+        </div>
+        <div class="gs-layout">
+            <div class="gs-stage">
+                <div class="gs-view" id="globeView">
+                    <div class="gs-fallback" id="gsFallback" hidden>3D-Земля не загрузилась: выберите космодром в списке.</div>
+                    <div class="gl-tip" id="glTip" hidden></div>
+                    <div class="gs-credit" id="gsCredit"></div>
+                </div>
+                <p class="gs-caption"><span id="gsOrbitNote"></span> Потяните, чтобы повернуть; колесо мыши приближает.</p>
+            </div>
+            <aside class="gs-panel" id="gsPanel"></aside>
         </div>
     </div>
 
     <!-- ЭКРАН ВЫБОРА ВЫПУСКАТЕЛЯ И НОСИТЕЛЯ (данные — launchers.json через GET /launchers; 3D — deployers3d.js) -->
     <div id="carrierScreen" class="orbit-screen carrier-screen" style="display: none;">
         <div class="orbit-header">
-            <h1>🚀 Носитель и выпускатель</h1>
+            <h1 id="carrierTitle">🚀 Носитель и выпускатель</h1>
             <p id="carrierIntro">Спутник сам на орбиту не выходит: его везёт ракета, а от ракеты отделяет выпускатель.</p>
         </div>
         <div class="carrier-layout">
@@ -479,7 +499,7 @@
             </section>
         </div>
         <div class="orbit-actions">
-            <button class="back-btn" onclick="backToOrbit()">← Назад к орбите</button>
+            <button class="back-btn" id="carrierBackBtn" onclick="backToOrbit()">← Назад к орбите</button>
             <button class="fly-btn" id="carrierFlyBtn" onclick="launchSatellite()" disabled>ПОЛЕТЕТЬ</button>
         </div>
         <div class="selected-orbit-info" id="carrierSummary"><p>👆 Выберите носитель</p></div>
@@ -630,6 +650,8 @@
     <script src="deployers3d.js"></script>
     <script src="rockets3d.js"></script>
     <script src="stagelab.js"></script>
+    <script src="globe3d.js"></script>
+    <script src="cosmo.js"></script>
     <script src="app.js"></script>
 
 </body>

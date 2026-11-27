@@ -830,6 +830,7 @@ function showOrbitScreen() {
     document.getElementById('mainScreen').style.display = 'none';
     document.getElementById('orbitScreen').style.display = 'flex';
     selectedOrbit = null;
+    selectedSite = null;
     document.getElementById('flyBtn').disabled = true;
     document.getElementById('selectedOrbitInfo').innerHTML = '<p>👆 Выберите орбиту</p>';
     document.querySelectorAll('.orbit-card').forEach(c => c.classList.remove('selected'));
@@ -864,6 +865,7 @@ function selectOrbit(orbit, element) {
 // ============================================================
 let LAUNCH = null;                          // ответ /launchers; {enabled: false} — на сервере нет launchers.json
 let selectedLauncher = null, selectedDeployer = null;
+let selectedSite = null;                    // id космодрома, выбранного на глобусе (cosmo.js); null — без космодрома
 let carrierMass = 0;                        // масса спутника с топливом: для подсказок на карточках
 const KIND_RU = {document: 'документ', estimate: 'оценка', flown: 'реальные пуски', inferred: 'вывод'};
 const KIND_TITLE = {
@@ -895,7 +897,17 @@ async function loadLaunchers() {
     return LAUNCH;
 }
 
-// «Далее» на экране орбиты: если на сервере есть носители — выбираем носитель, иначе сразу запуск
+// ракеты выбранного космодрома; без космодрома — все
+function siteName() {
+    const c = selectedSite && LAUNCH && LAUNCH.cosmodromes && LAUNCH.cosmodromes[selectedSite];
+    return c ? c.name : null;
+}
+function availableLaunchers() {
+    const name = siteName();
+    return Object.fromEntries(Object.entries(LAUNCH.launchers).filter(([, l]) => !name || l.sites.includes(name)));
+}
+
+// «Далее» на экране орбиты: сначала Земля и космодром (если они есть в данных), затем носитель
 async function proceedFromOrbit() {
     if (!selectedOrbit) return;
     if (!LAUNCH) {
@@ -906,6 +918,8 @@ async function proceedFromOrbit() {
     }
     if (!LAUNCH) { toast('🔌 Не удалось загрузить носители. ' + SERVER_HINT); return; }
     if (!LAUNCH.enabled) { launchSatellite(); return; }
+    selectedSite = null;
+    if (LAUNCH.cosmodromes && LAUNCH.globe && window.Cosmo) { Cosmo.open(null); return; }
     showCarrierScreen();
 }
 
@@ -918,7 +932,9 @@ function showCarrierScreen() {
     const t = computeTelemetry(currentSatelliteType, installedModules, modulesDB, selectedOrbit);
     carrierMass = t ? t.wetMass : 0;
     setText('carrierIntro', `Спутник «${CLASS_RU[currentSatelliteType] || currentSatelliteType}» · ${fmt(carrierMass)} кг с топливом · орбита ${selectedOrbit}. ` +
-        'Его везёт ракета, а от ракеты отделяет выпускатель.');
+        (siteName() ? 'Здесь только ракеты этого космодрома.' : 'Его везёт ракета, а от ракеты отделяет выпускатель.'));
+    setText('carrierTitle', siteName() ? `Место взлёта: ${siteName()}` : '🚀 Носитель и выпускатель');
+    setText('carrierBackBtn', siteName() ? '← Назад к Земле' : '← Назад к орбите');
 
     // выпускатель, рассчитанный на этот тип спутника, выбираем сразу; носитель выбирает игрок
     const ids = Object.keys(LAUNCH.deployers);
@@ -952,6 +968,7 @@ function stopCarrierScenes() {
 
 function backToOrbit() {
     stopCarrierScenes();
+    if (selectedSite && window.Cosmo) { Cosmo.open(selectedSite); return; }       // возвращаемся к космодрому на глобусе
     document.getElementById('carrierScreen').style.display = 'none';
     document.getElementById('orbitScreen').style.display = 'flex';
 }
@@ -1010,7 +1027,7 @@ function playSeparation() {
 }
 
 function renderLauncherCards() {
-    document.getElementById('launcherCards').replaceChildren(...Object.entries(LAUNCH.launchers).map(([id, l]) => {
+    document.getElementById('launcherCards').replaceChildren(...Object.entries(availableLaunchers()).map(([id, l]) => {
         const card = el('div', 'launcher-card' + (id === selectedLauncher ? ' selected' : ''));
         card.dataset.id = id;
         card.tabIndex = 0;
@@ -1045,6 +1062,9 @@ function renderLauncherCards() {
                 cap.append(bar, el('span', 'lc-note', share > 1 ? `Спутник тяжелее: ${fmt(carrierMass)} кг из ${fmt(rec.capacity_kg, 0)} кг`
                     : `Спутник занимает ${fmt(share * 100, share < 0.01 ? 2 : 1)}% грузоподъёмности`));
             }
+            if (rec.capacity_kg != null && rec.site && siteName() && rec.site !== siteName()) {
+                cap.append(el('span', 'lc-note other-site', `Цифра дана для площадки «${rec.site}»`));
+            }
         }
         card.append(cap);
         return card;
@@ -1078,7 +1098,8 @@ function setupRocketScene() {
     if (ok) {
         RocketScene.onPickRocket = id => selectLauncher(id);
         RocketScene.onPickStage = key => selectStage(key);
-        RocketScene.setData(LAUNCH.launchers);
+        RocketScene.setData(availableLaunchers());
+        setText('rocketAllBtn', `Все ${Object.keys(availableLaunchers()).length} в масштабе`);
         RocketScene.showAll();
         RocketScene.start();
     }
@@ -1160,7 +1181,8 @@ function renderRocketData(id) {
         `Тяга больше веса в ${num(twr(v))} раза, поэтому ракета отрывается от стола. Будь это число меньше 1, она бы не взлетела.`);
 
     const rec = l.orbits[selectedOrbit];
-    const orbit = el('p', 'rk-orbit' + (rec ? '' : ' none'), rec ? `Цифра для ${selectedOrbit}: ${rec.basis}` : `⛔ На ${selectedOrbit} не выводит. ${l.unreachable_note || ''}`);
+    const otherSite = rec && rec.site && siteName() && rec.site !== siteName() ? ` Это цифра для площадки «${rec.site}»: для площадки «${siteName()}» в источниках её нет.` : '';
+    const orbit = el('p', 'rk-orbit' + (rec ? '' : ' none'), rec ? `Цифра для ${selectedOrbit}: ${rec.basis}${otherSite}` : `⛔ На ${selectedOrbit} не выводит. ${l.unreachable_note || ''}`);
 
     const meta = el('dl', 'rk-meta');
     [['Старт', l.sites.join(', ')], ['Разгонный блок', l.upper_stage],
@@ -1225,7 +1247,7 @@ function rocketCompare() {
     const header = el('tr');
     ['Ракета', 'Высота, м', 'Масса, т', 'Тяга, тс', 'Тяга / вес'].forEach(t => header.append(el('th', '', t)));
     table.append(header);
-    Object.entries(LAUNCH.launchers).forEach(([id, l]) => {
+    Object.entries(availableLaunchers()).forEach(([id, l]) => {
         if (!l.vehicle) return;
         const v = l.vehicle, tr = el('tr', id === selectedLauncher ? 'selected' : '');
         tr.tabIndex = 0;
@@ -1234,7 +1256,7 @@ function rocketCompare() {
         [l.short, num(v.height_m, 1), num(v.liftoff_mass_t, 0), num(v.liftoff_thrust_tf, 0), num(twr(v))].forEach(t => tr.append(el('td', '', t)));
         table.append(tr);
     });
-    return [el('h4', 'rk-compare-title', 'Четыре ракеты в цифрах'), table,
+    return [el('h4', 'rk-compare-title', siteName() ? `Ракеты космодрома «${siteName()}» в цифрах` : 'Четыре ракеты в цифрах'), table,
         el('p', 'rk-explain', 'Чтобы взлететь, тяге нужно быть больше веса ракеты: «тяга / вес» должна быть больше 1. ' +
             'Почти всё, что вы видите на картинке, это топливо. Выберите ракету и разберите её по ступеням.')];
 }
@@ -1356,6 +1378,7 @@ async function launchSatellite() {
         satellite_type: currentSatelliteType
     };
     if (withCarrier) { payload.launcher = selectedLauncher; payload.deployer = selectedDeployer; }
+    if (withCarrier && selectedSite) payload.site = selectedSite;
     const resultPromise = requestCalculation(payload);
 
     const stagesEl = document.getElementById('launchStages');
@@ -1434,7 +1457,7 @@ function renderKpis(data) {
     if (L) {   // запуск: носитель и выпускатель (четыре карточки, чтобы сетка 4×3 осталась ровной)
         const lau = LAUNCH && LAUNCH.launchers[L.launcher];
         rows.push(
-            ['🚀 Носитель', L.launcher_short, lau ? lau.upper_stage : ''],
+            ['🚀 Носитель', L.launcher_short, [L.site_name ? `с космодрома ${L.site_name}` : '', lau ? lau.upper_stage : ''].filter(Boolean).join(' · ')],
             ['🧷 Выпускатель', L.deployer_short, '', false, true],
             ['📦 Грузоподъёмность', L.capacity_kg != null ? `${fmt(L.capacity_kg, 0)} кг` : 'нет цифры',
                 `на ${selectedOrbit} · ${KIND_RU[L.capacity_kind] || L.capacity_kind}`],
@@ -1741,6 +1764,7 @@ function renderFailure(data) {
     if (typeof data.mass === 'number' && data.mass > 0) facts.push(['Масса', `${fmt(data.mass)} кг`]);
     if (typeof data.energy === 'number' && !data.unavailable && data.mass > 0) facts.push(['Баланс', `${data.energy >= 0 ? '+' : ''}${fmt(data.energy)} Вт`]);
     if (d.carrier && LAUNCH && LAUNCH.enabled) {
+        if (siteName()) facts.push(['Космодром', siteName()]);
         facts.push(['Носитель', LAUNCH.launchers[selectedLauncher].short], ['Выпускатель', LAUNCH.deployers[selectedDeployer].short]);
     }
     document.getElementById('failFacts').replaceChildren(...facts.map(([k, v]) => {
@@ -1806,6 +1830,8 @@ function returnToCarrierAfterFailure() {
 
 function resetAll() {
     stopCarrierScenes();
+    if (window.Cosmo) Cosmo.close();
+    selectedSite = null;
     selectedLauncher = selectedDeployer = null;
     document.getElementById('carrierScreen').style.display = 'none';
     // Сцену НЕ пересоздаём: renderer, обработчики и цикл animate() живут всю сессию.

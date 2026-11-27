@@ -22,7 +22,7 @@
     const M = 0.2;                       // 1 метр = 0,2 единицы сцены
     const TAU = Math.PI * 2, D2R = Math.PI / 180;
     const UP = new THREE.Vector3(0, 1, 0);
-    const ALL_X = {soyuz21b: -14, angara12: -3.5, angara_a5: 7.5, proton_m: 20};   // метры, расстановка «в ряд»
+    const SPACING = 11.5;                // метры между ракетами «в ряд»
 
     // Только внешний вид: раскраска и особенности формы
     const STYLE = {
@@ -372,13 +372,17 @@
 
     function visibleIds() { return mode === 'all' ? Object.keys(rockets) : [currentId]; }
 
+    // ракеты «в ряд» (метры): их может быть от одной до четырёх — смотря какой космодром выбран
+    const rowX = (index, count) => (index - (count - 1) / 2) * SPACING;
+
     function layout() {
-        Object.values(rockets).forEach(r => {
+        const count = Object.keys(rockets).length;
+        Object.values(rockets).forEach((r, i) => {
             r.root.visible = mode === 'all' || r.id === currentId;
-            r.root.position.x = mode === 'all' ? (ALL_X[r.id] || 0) : 0;
+            r.root.position.x = mode === 'all' ? rowX(i, count) : 0;
             if (r.id !== currentId || mode === 'all') applyExplode(r, 0);
         });
-        ruler.position.x = mode === 'all' ? -23.5 : (exploded ? -15 : -10);
+        ruler.position.x = mode === 'all' ? rowX(0, count) - 10 : (exploded ? -15 : -10);
         buildLabels();
     }
 
@@ -448,7 +452,10 @@
     function camGoal() {
         const tanV = Math.tan(camera.fov * D2R / 2), tanH = tanV * camera.aspect;
         let yMin = -4, yMax = 60.5, halfW = 13, shift = -1.5;        // один и тот же масштаб для любой ракеты
-        if (mode === 'all') { halfW = 27.5; shift = -0.5; yMin = -9; yMax = 62; }
+        if (mode === 'all') {
+            const count = Object.keys(rockets).length, left = rowX(0, count) - 15, right = rowX(count - 1, count) + 7;
+            halfW = Math.max(15, (right - left) / 2); shift = (left + right) / 2; yMin = -9; yMax = 62;
+        }
         else if (exploded && rockets[currentId]) {
             yMax = rockets[currentId].explodedTop + 3; yMin = -7; halfW = 17; shift = 6.5;     // справа остаётся место под подписи
         }
