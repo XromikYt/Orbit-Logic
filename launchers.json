@@ -21,8 +21,14 @@
       "lon": 40.68333,
       "country": "Россия",
       "place": "Архангельская область, рядом город Мирный",
-      "terrain": "taiga",
       "terrain_text": "средняя тайга",
+      "photo": {
+        "file": "img/cosmodromes/plesetsk.jpg",
+        "caption": "Корпуса, где собирают спутники, на космодроме Плесецк. 2005 год.",
+        "author": "ssr",
+        "license": "общественное достояние",
+        "page": "https://commons.wikimedia.org/wiki/File:Plesetsk_satellite_assembling_facilities.JPG"
+      },
       "facts": [
         "Площадь около 1 762 км².",
         "Отсюда выполняют оборонные, а также научные и коммерческие беспилотные пуски.",
@@ -37,8 +43,15 @@
       "lon": 128.33478,
       "country": "Россия",
       "place": "Амурская область, в 15 км город Циолковский",
-      "terrain": "forest",
       "terrain_text": "муссонный климат: в январе в среднем −25,6 °C, в июле +20,6 °C",
+      "photo": {
+        "file": "img/cosmodromes/vostochny.jpg",
+        "caption": "Мобильная башня и «Союз-2.1а» на стартовом столе перед первым пуском с Восточного. Апрель 2016 года.",
+        "author": "Владислав Ларкин",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "page": "https://commons.wikimedia.org/wiki/File:%D0%A1%D1%82%D0%B0%D1%80%D1%82%D0%BE%D0%B2%D1%8B%D0%B9_%D0%BA%D0%BE%D0%BC%D0%BF%D0%BB%D0%B5%D0%BA%D1%81_%D0%BA%D0%BE%D1%81%D0%BC%D0%BE%D0%B4%D1%80%D0%BE%D0%BC%D0%B0_%D0%92%D0%BE%D1%81%D1%82%D0%BE%D1%87%D0%BD%D1%8B%D0%B9_%D0%BF%D0%B5%D1%80%D0%B5%D0%B4_%D0%BF%D0%B5%D1%80%D0%B2%D1%8B%D0%BC_%D0%BF%D1%83%D1%81%D0%BA%D0%BE%D0%BC.jpg"
+      },
       "facts": [
         "Площадь около 700 км². Первую очередь строили с 2012 по апрель 2016 года.",
         "Мобильная башня обслуживания на комплексе «Союза-2» высотой 52 м позволяет готовить ракету в мороз.",
@@ -53,8 +66,15 @@
       "lon": 63.30778,
       "country": "Казахстан (Россия арендует до 2050 года)",
       "place": "Кызылординская область, пустыня к востоку от Аральского моря, рядом Сырдарья",
-      "terrain": "desert",
       "terrain_text": "пустыня, более 300 солнечных дней в году",
+      "photo": {
+        "file": "img/cosmodromes/baikonur.jpg",
+        "caption": "Стартовый стол площадки № 1, «Гагаринский старт». Апрель 2026 года.",
+        "author": "Nikolai Bulykin",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "page": "https://commons.wikimedia.org/wiki/File:%D0%9A%D0%BE%D1%81%D0%BC%D0%BE%D0%B4%D1%80%D0%BE%D0%BC_%D0%91%D0%B0%D0%B9%D0%BA%D0%BE%D0%BD%D1%83%D1%80,_%D1%81%D1%82%D0%B0%D1%80%D1%82%D0%BE%D0%B2%D1%8B%D0%B9_%D1%81%D1%82%D0%BE%D0%BB_%D0%BD%D0%B0_%D0%93%D0%B0%D0%B3%D0%B0%D1%80%D0%B8%D0%BD%D1%81%D0%BA%D0%BE%D0%BC_%D1%81%D1%82%D0%B0%D1%80%D1%82%D0%B5_(3).jpg"
+      },
       "facts": [
         "Основан в 1955 году, работает с мая 1957 года. Площадь около 6 717 км².",
         "Место выбрали за малонаселённость (для районов падения ступеней), солнечную погоду и близость к экватору.",

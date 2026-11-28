@@ -410,7 +410,27 @@ def validate_launch_catalog(doc, types, orbits):
     return p
 
 
-TERRAINS = {"taiga", "forest", "desert"}   # картинка местности на экране космодрома (условный вид)
+PHOTO_DIR = "img/cosmodromes/"             # снимки космодромов внутри static/
+
+
+def _check_photo(p, where, ph):
+    """Чужой снимок показываем только вместе с подписью, автором, лицензией и ссылкой на источник."""
+    if not isinstance(ph, dict):
+        p.append(f"{where} должен быть объектом")
+        return
+    for k in ("caption", "author", "license"):
+        if not _text(ph.get(k)):
+            p.append(f"{where}.{k}")
+    f = ph.get("file")
+    # есть ли сам файл, не проверяем: забытая картинка не должна останавливать весь сайт
+    if not (_text(f) and f.startswith(PHOTO_DIR) and ".." not in f):
+        p.append(f"{where}.file: путь внутри {PHOTO_DIR}")
+    if not (_text(ph.get("page")) and ph["page"].startswith("https://")):
+        p.append(f"{where}.page: нужна https-ссылка на страницу снимка")
+    url = ph.get("license_url")
+    needs_url = str(ph.get("license", "")).startswith("CC")      # лицензии CC требуют ссылку на текст
+    if (needs_url or url is not None) and not (_text(url) and url.startswith("https://")):
+        p.append(f"{where}.license_url: нужна https-ссылка на лицензию")
 
 
 def _check_cosmodromes(p, doc, check_sources):
@@ -433,8 +453,8 @@ def _check_cosmodromes(p, doc, check_sources):
             p.append(f"{w}.lat: широта от -90 до 90")
         if not (_is_num(c.get("lon")) and -180 <= c["lon"] <= 180):
             p.append(f"{w}.lon: долгота от -180 до 180")
-        if c.get("terrain") not in TERRAINS:
-            p.append(f"{w}.terrain: один из {sorted(TERRAINS)}")
+        if "photo" in c:
+            _check_photo(p, f"{w}.photo", c["photo"])
         if not (isinstance(c.get("facts"), list) and c["facts"] and all(_text(x) for x in c["facts"])):
             p.append(f"{w}.facts: непустой список строк")
         check_sources(f"{w}.source", c.get("source"))
