@@ -1054,8 +1054,11 @@ i.rot { background: repeating-linear-gradient(135deg, #3dffa0 0 6px, #1fbf74 6px
 .gs-site small { font-size: 0.76rem; color: var(--gs-muted); }
 
 .gs-art { margin: 0; border-radius: 16px; overflow: hidden; border: 1px solid var(--gs-line); background: #0a0f1c; }
-.gs-art svg { display: block; width: 100%; height: auto; }
-.gs-art figcaption { padding: 7px 12px; font: 400 0.76rem/1.4 var(--font-body); color: var(--gs-muted); }
+.gs-art img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.gs-art figcaption { display: grid; gap: 4px; padding: 8px 12px; font: 400 0.8rem/1.4 var(--font-body); color: #d6deee; }
+.gs-art .gs-photo-credit { font-size: 0.72rem; color: var(--gs-muted); }
+.gs-art a { color: #8fc2ff; }
+@media (max-height: 760px) and (min-width: 901px) { .gs-art img { aspect-ratio: 21 / 9; } }          /* невысокий экран: расчёт важнее */
 .gs-inc { padding: 11px 13px; margin-bottom: 8px; border-radius: 14px; border: 1px solid var(--gs-line); }
 .gs-inc-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font: 600 0.86rem var(--font-body); }
 .gs-inc-value { font: 700 1.2rem var(--font-num); color: #fff; }

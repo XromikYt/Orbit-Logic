@@ -49,33 +49,25 @@
     const rocketsOf = id => Object.entries(LAUNCH.launchers).filter(([, l]) => l.sites.includes(cosmo(id).name));
     const latText = lat => `${f(Math.abs(lat), 1)}° ${lat >= 0 ? 'с. ш.' : 'ю. ш.'}`;
 
-    // ---------- картинки местности: нарисованы кодом, это условный вид ----------
-    function terrainSVG(kind) {
-        const W = 360, H = 150;
-        const fir = (x, y, s, c) => `<path d="M${x} ${y - 30 * s}L${x + 8 * s} ${y - 17 * s}H${x + 4 * s}L${x + 11 * s} ${y - 6 * s}H${x + 5 * s}L${x + 13 * s} ${y + 4 * s}H${x - 13 * s}L${x - 5 * s} ${y - 6 * s}H${x - 11 * s}L${x - 4 * s} ${y - 17 * s}H${x - 8 * s}Z" fill="${c}"/>`;
-        const rocket = (x, y) => `<g><rect x="${x - 4}" y="${y - 66}" width="8" height="66" fill="#eef1f7"/><path d="M${x - 4} ${y - 66}Q${x} ${y - 82} ${x + 4} ${y - 66}Z" fill="#eef1f7"/><path d="M${x - 4} ${y - 24}L${x - 12} ${y}H${x - 4}ZM${x + 4} ${y - 24}L${x + 12} ${y}H${x + 4}Z" fill="#c4ccda"/><rect x="${x - 4}" y="${y - 48}" width="8" height="3" fill="#d0463c"/></g>`;
-        const mast = (x, y, h) => `<path d="M${x} ${y}V${y - h}M${x + 7} ${y}V${y - h}M${x} ${y - h}L${x + 7} ${y - h + 12}L${x} ${y - h + 24}L${x + 7} ${y - h + 36}L${x} ${y - h + 48}L${x + 7} ${y - h + 60}" stroke="#7b8494" stroke-width="1.6" fill="none"/>`;
-        let body = '';
-        if (kind === 'taiga') {
-            body = `<rect width="${W}" height="${H}" fill="#a9c8e6"/><path d="M0 92Q70 70 150 88T360 80V150H0Z" fill="#5f8372"/><path d="M0 112Q110 100 220 112T360 106V150H0Z" fill="#38584a"/>` +
-                [14, 36, 58, 80, 104, 262, 286, 308, 332, 352].map((x, i) => fir(x, 112 + (i % 3) * 5, 1 + (i % 2) * 0.25, i % 2 ? '#1f3b30' : '#27483a')).join('') +
-                `<rect x="150" y="116" width="80" height="8" fill="#9aa1ad"/>` + mast(200, 116, 78) + rocket(184, 116) +
-                [24, 66, 126, 242, 296, 344].map((x, i) => fir(x, 146, 0.8 + (i % 3) * 0.15, '#17301f')).join('');
-        } else if (kind === 'forest') {
-            body = `<rect width="${W}" height="${H}" fill="#b9d6f2"/><path d="M0 88Q60 56 130 84T270 70T360 84V150H0Z" fill="#7a9f78"/><path d="M0 114Q120 98 240 112T360 108V150H0Z" fill="#4c7148"/>` +
-                [18, 46, 74, 288, 320, 346].map((x, i) => i % 2 ? fir(x, 114, 1.05, '#2c5136') : `<circle cx="${x}" cy="102" r="13" fill="#3d6b3f"/><rect x="${x - 2}" y="110" width="4" height="12" fill="#4a3b2a"/>`).join('') +
-                `<rect x="140" y="118" width="108" height="8" fill="#9aa1ad"/>` +
-                // мобильная башня обслуживания (52 м) чуть выше ракеты
-                `<rect x="206" y="36" width="30" height="82" fill="#d6dbe4" stroke="#7b8494"/>` + [48, 60, 72, 84, 96, 108].map(y => `<path d="M206 ${y}H236" stroke="#7b8494"/>`).join('') +
-                rocket(174, 118) +
-                [30, 90, 118, 268, 306, 342].map((x, i) => fir(x, 146, 0.75 + (i % 2) * 0.2, '#21402a')).join('');
-        } else {
-            body = `<rect width="${W}" height="${H}" fill="#cfe4f6"/><circle cx="300" cy="32" r="15" fill="#ffd24d"/><path d="M0 100Q90 82 180 98T360 90V150H0Z" fill="#d9bd83"/><path d="M0 122Q110 106 220 122T360 114V150H0Z" fill="#c8a465"/>` +
-                `<rect x="150" y="116" width="86" height="8" fill="#a8aeb9"/>` + mast(204, 116, 74) + rocket(188, 116) +
-                `<rect x="40" y="104" width="46" height="12" fill="#b9a887"/><rect x="92" y="108" width="22" height="8" fill="#a8977a"/>` +
-                [[30, 138], [118, 142], [266, 134], [322, 144]].map(([x, y]) => `<path d="M${x} ${y}q-6-8-12-6M${x} ${y}q0-10 2-12M${x} ${y}q6-8 12-5" stroke="#7d7a45" stroke-width="1.6" fill="none"/>`).join('');
-        }
-        return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Условный вид местности">${body}</svg>`;
+    // ---------- фото космодрома: настоящий снимок всегда вместе с автором и лицензией (launchers.json) ----------
+    function photoFigure(ph) {
+        const figure = el('figure', 'gs-art');
+        const img = el('img');
+        img.alt = ph.caption;
+        img.onerror = () => figure.remove();                       // нет файла — не показываем пустую рамку
+        img.src = ph.file;
+        const link = (text, url) => {
+            const a = el('a', '', text);
+            a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+            return a;
+        };
+        const credit = el('span', 'gs-photo-credit');
+        credit.append(`Фото: ${ph.author} · `, ph.license_url ? link(ph.license, ph.license_url) : ph.license,
+            ' · ', link('источник', ph.page), ' · кадр обрезан');
+        const caption = el('figcaption');
+        caption.append(el('span', '', ph.caption), credit);
+        figure.append(img, caption);
+        return figure;
     }
 
     // ---------- кольцо орбиты на глобусе и подпись к нему ----------
@@ -214,15 +206,13 @@
     function renderSite(id) {
         const c = cosmo(id);
 
-        const art = el('figure', 'gs-art');
-        art.innerHTML = terrainSVG(c.terrain);                                       // статичная разметка из кода
-        art.append(el('figcaption', '', `Условный вид. Местность: ${c.terrain_text}.`));
+        const art = c.photo ? photoFigure(c.photo) : null;
 
         const calc = el('div', 'gs-calc');
         calc.id = 'gsCalc';
 
         const facts = el('ul', 'gs-facts');
-        c.facts.forEach(t => facts.append(el('li', '', t)));
+        [`Местность и климат: ${c.terrain_text}.`, ...c.facts].forEach(t => facts.append(el('li', '', t)));
         const src = el('button', 'src-link', 'Откуда эти сведения');
         src.type = 'button';
         src.onclick = () => openSources(`Космодром ${c.name}`, 'Координаты и факты о космодроме.', [c.source]);
@@ -244,7 +234,7 @@
         go.type = 'button';
         go.onclick = () => goToLaunchSite(id);
 
-        byId('gsPanelBody').replaceChildren(art, calc, el('h3', 'gs-sub', 'О космодроме'), facts, src, el('h3', 'gs-sub', 'Отсюда летают'), rockets);
+        byId('gsPanelBody').replaceChildren(...[art, calc, el('h3', 'gs-sub', 'О космодроме'), facts, src, el('h3', 'gs-sub', 'Отсюда летают'), rockets].filter(Boolean));
         byId('gsPanelFoot').replaceChildren(go);                                     // кнопка видна всегда, не надо листать
         renderCalc(id);
     }
@@ -375,7 +365,9 @@
     // чтобы вместо Земли не висел пустой шар. Начинаем после загрузки самой страницы.
     window.addEventListener('load', async () => {
         const data = LAUNCH || await loadLaunchers();
-        if (data && data.cosmodromes && data.globe && window.GlobeScene) GlobeScene.preload(data.globe.texture);
+        if (!(data && data.cosmodromes && data.globe && window.GlobeScene)) return;
+        const photos = () => Object.values(data.cosmodromes).forEach(c => { if (c.photo) new Image().src = c.photo.file; });
+        GlobeScene.preload(data.globe.texture).then(photos, photos);          // сначала Земля, потом фото космодромов
     });
 
     function showTip(ll) {

@@ -384,7 +384,7 @@
             return true;
         },
 
-        preload(textureUrl) { if (window.THREE) loadTexture(textureUrl); },
+        preload(textureUrl) { return window.THREE ? loadTexture(textureUrl) : Promise.resolve(); },
         setData, setOrbit, setInset, showAll, focus,
 
         start() {
