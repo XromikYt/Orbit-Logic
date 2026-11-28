@@ -13,7 +13,7 @@
 //  пикселей она закрыла, и Земля плавно переезжает в середину свободной части.
 //
 //  Интерфейс (window.GlobeScene):
-//    mount(element, textureUrl), setData(cosmodromes), showAll(), focus(id),
+//    preload(textureUrl), mount(element, textureUrl), setData(cosmodromes), showAll(), focus(id),
 //    setOrbit({inclination, radius, site}), setInset({right, bottom, top}, immediate), start(), stop(),
 //    onPick(id), onTap({lat, lon, x, y} | null — мимо Земли), onHover({lat, lon, x, y} | null)
 // ====================================================================
@@ -41,6 +41,18 @@
     let focused = null, satAngle = 0, orbitRadius = 1.063;
     let down = null, dragging = false, lastDrag = -1e9, hovering = false;
     const ray = new THREE.Raycaster(), pointer = new THREE.Vector2(), tmp = new THREE.Vector3();
+
+    // снимок весит около мегабайта: его можно начать качать заранее, а экран заберёт тот же самый
+    let texture = null;                     // {url, ready: Promise}
+    function loadTexture(url) {
+        if (!texture || texture.url !== url) {
+            const job = {url};
+            job.ready = new Promise((resolve, reject) => new THREE.TextureLoader().load(url, resolve, undefined, reject));
+            job.ready.catch(() => { if (texture === job) texture = null; });        // не скачался — при открытии экрана попробуем ещё раз
+            texture = job;
+        }
+        return texture.ready;
+    }
 
     function atmosphere() {
         return new THREE.Mesh(new THREE.SphereGeometry(1.14, 64, 48), new THREE.ShaderMaterial({
@@ -353,13 +365,13 @@
             const material = new THREE.MeshPhongMaterial({color: 0x1b3f73, shininess: 7, specular: 0x14202f});
             earthMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96), material);
             spinGroup.add(earthMesh);
-            new THREE.TextureLoader().load(textureUrl, tex => {
+            loadTexture(textureUrl).then(tex => {
                 tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
                 material.map = tex;
                 material.color.set(0xffffff);
                 material.needsUpdate = true;
                 host.classList.add('textured');
-            }, undefined, () => {
+            }, () => {
                 console.warn('Глобус: снимок Земли не загрузился', textureUrl);
                 host.classList.add('no-texture');
             });
@@ -372,6 +384,7 @@
             return true;
         },
 
+        preload(textureUrl) { if (window.THREE) loadTexture(textureUrl); },
         setData, setOrbit, setInset, showAll, focus,
 
         start() {

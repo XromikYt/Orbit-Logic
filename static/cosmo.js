@@ -371,6 +371,13 @@
         if (panelOpen && window.GlobeScene) GlobeScene.setInset(insets());
     });
 
+    // Пока человек собирает спутник, заранее получаем космодромы и качаем снимок Земли,
+    // чтобы вместо Земли не висел пустой шар. Начинаем после загрузки самой страницы.
+    window.addEventListener('load', async () => {
+        const data = LAUNCH || await loadLaunchers();
+        if (data && data.cosmodromes && data.globe && window.GlobeScene) GlobeScene.preload(data.globe.texture);
+    });
+
     function showTip(ll) {
         const tip = document.getElementById('glTip');
         if (!tip) return;
