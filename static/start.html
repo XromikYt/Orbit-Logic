@@ -4,7 +4,28 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Orbit Logic — Конструктор Спутников</title>
-    <link rel="stylesheet" href="start.css">
+    <meta name="description" content="Интерактивный 3D-конструктор спутников: выбери орбиту, собери аппарат из модулей и проверь, долетит ли он. Учебный проект для школьников.">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Orbit Logic — Конструктор Спутников">
+    <meta property="og:description" content="Собери свой спутник: орбиты, модули, энергобаланс и запуск в 3D.">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230A0B10'/%3E%3Ccircle cx='32' cy='32' r='15' fill='none' stroke='%23fff' stroke-width='3'/%3E%3Ccircle cx='47' cy='32' r='6' fill='%23EF3443'/%3E%3C/svg%3E">
+    <!-- Тема: по умолчанию светлая (start-light.css). Старый неон пока доступен адресом ?theme=dark -->
+    <script>
+        (function () {
+            var dark = new URLSearchParams(location.search).get('theme') === 'dark';
+            document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+            if (dark) {
+                document.write('<link rel="stylesheet" href="start.css">');
+            } else {
+                document.write('<link rel="preconnect" href="https://fonts.googleapis.com">'
+                    + '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+                    + '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800&display=swap">'
+                    + '<link rel="stylesheet" href="start-light.css">');
+            }
+        })();
+    </script>
+    <noscript><link rel="stylesheet" href="start-light.css"></noscript>
+    <style>html:not([data-theme="light"]) .light-only { display: none !important; }</style>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <!-- Модель SGP4 для расчёта орбиты МКС по TLE (используется в iss-pass.js) -->
@@ -12,7 +33,7 @@
 </head>
 <body>
 <!-- Космический фон -->
-<div class="space-bg">
+<div class="space-bg neon-only">
     <div class="stars stars-1"></div>
     <div class="stars stars-2"></div>
     <div class="stars stars-3"></div>
@@ -26,17 +47,17 @@
 <!-- Навигация -->
 <nav class="top-nav" id="navbar">
     <div class="nav-logo">
-        <span class="logo-icon">🛰️</span>
+        <span class="logo-icon emo">🛰️</span>
         <span class="logo-text">ORBIT LOGIC</span>
     </div>
-    <div class="nav-links">
+    <div class="nav-links" id="navLinks">
         <a href="#about" class="nav-link">О проекте</a>
         <a href="#live" class="nav-link">Реальный космос</a>
         <a href="#features" class="nav-link">Возможности</a>
         <a href="#education" class="nav-link">Образование</a>
-        <a href="index.html" class="nav-cta">🚀 Начать миссию</a>
+        <a href="index.html" class="nav-cta"><span class="emo">🚀</span> Начать миссию</a>
     </div>
-    <button class="burger" id="burger">
+    <button class="burger" id="burger" type="button" aria-label="Меню" aria-expanded="false" aria-controls="navLinks">
         <span></span>
         <span></span>
         <span></span>
@@ -46,7 +67,7 @@
 <!-- HERO -->
 <section class="hero" id="about">
     <div class="hero-content">
-        <div class="hero-badge">🎓 Проект для Всероссийского конкурса 2026</div>
+        <div class="hero-badge"><span class="emo">🎓</span> Проект для Всероссийского конкурса 2026</div>
         <h1 class="hero-title">
             Собери свой<br>
             <span class="gradient-text hero-big">спутник в космосе</span>
@@ -56,22 +77,22 @@
             орбитальной механики и спутниковых систем
         </p>
         <div class="hero-buttons">
-            <a href="index.html" class="btn-primary">🚀 Начать миссию</a>
-            <a href="#live" class="btn-secondary">📡 Смотреть спутники</a>
+            <a href="index.html" class="btn-primary"><span class="emo">🚀</span> Начать миссию</a>
+            <a href="#live" class="btn-secondary"><span class="emo">📡</span> Смотреть спутники</a>
         </div>
         <div class="orbits-preview">
             <div class="orbit-card">
-                <div class="orbit-icon">🌍</div>
+                <div class="orbit-icon emo">🌍</div>
                 <div class="orbit-name">LEO</div>
                 <div class="orbit-height">400 км</div>
             </div>
             <div class="orbit-card">
-                <div class="orbit-icon">🛰️</div>
+                <div class="orbit-icon emo">🛰️</div>
                 <div class="orbit-name">MEO</div>
                 <div class="orbit-height">20 000 км</div>
             </div>
             <div class="orbit-card">
-                <div class="orbit-icon">📡</div>
+                <div class="orbit-icon emo">📡</div>
                 <div class="orbit-name">GEO</div>
                 <div class="orbit-height">35 786 км</div>
             </div>
@@ -80,48 +101,49 @@
     <div class="earth-container">
         <div class="earth"></div>
         <div class="orbit orbit-1">
-            <div class="satellite">🛰️</div>
+            <div class="satellite"><span class="emo">🛰️</span></div>
         </div>
         <div class="orbit orbit-2">
-            <div class="satellite">🛰️</div>
+            <div class="satellite"><span class="emo">🛰️</span></div>
         </div>
         <div class="orbit orbit-3">
-            <div class="satellite">🛰️</div>
+            <div class="satellite"><span class="emo">🛰️</span></div>
         </div>
+        <p class="earth-credit light-only">Снимок Земли: NASA, Blue Marble</p>
     </div>
 </section>
 
 <!-- РЕАЛЬНЫЙ КОСМОС -->
 <section class="live-section" id="live">
     <div class="container">
-        <h2 class="section-title reveal">📡 Реальный космос</h2>
+        <h2 class="section-title reveal"><span class="emo">📡</span> Реальный космос</h2>
         <p class="section-subtitle reveal">Положение МКС обновляется в реальном времени, статистика спутников — снимок каталога</p>
 
         <div class="live-grid">
             <div class="live-card reveal">
                 <div class="live-header">
-                    <h3>🛰️ МКС (ISS)</h3>
+                    <h3><span class="emo">🛰️</span> МКС (ISS)</h3>
                     <span class="live-badge" id="iss-live-badge">LIVE ●</span>
                 </div>
                 <div class="live-data">
                     <div class="data-row">
-                        <span class="data-label">📍 Координаты:</span>
+                        <span class="data-label"><span class="emo">📍</span> Координаты:</span>
                         <span class="data-value" id="iss-coords">Загрузка...</span>
                     </div>
                     <div class="data-row">
-                        <span class="data-label">📏 Высота:</span>
+                        <span class="data-label"><span class="emo">📏</span> Высота:</span>
                         <span class="data-value" id="iss-altitude">Загрузка...</span>
                     </div>
                     <div class="data-row">
-                        <span class="data-label">⚡ Скорость:</span>
+                        <span class="data-label"><span class="emo">⚡</span> Скорость:</span>
                         <span class="data-value" id="iss-velocity">Загрузка...</span>
                     </div>
                     <div class="data-row">
-                        <span class="data-label">👨‍🚀 Экипаж:</span>
+                        <span class="data-label"><span class="emo">👨‍🚀</span> Экипаж:</span>
                         <span class="data-value">обычно 7 человек</span>
                     </div>
                     <div class="data-row">
-                        <span class="data-label">🔄 Обновление:</span>
+                        <span class="data-label"><span class="emo">🔄</span> Обновление:</span>
                         <span class="data-value">каждые 5 сек</span>
                     </div>
                 </div>
@@ -130,7 +152,7 @@
 
             <div class="live-card reveal">
                 <div class="live-header">
-                    <h3>🌍 Активные спутники, примерно</h3>
+                    <h3><span class="emo">🌍</span> Активные спутники, примерно</h3>
                 </div>
                 <div class="live-data">
                     <div class="data-row">
@@ -138,19 +160,19 @@
                         <span class="data-value counter" data-target="17400">0</span>
                     </div>
                     <div class="data-row">
-                        <span class="data-label">🛰️ Starlink:</span>
+                        <span class="data-label"><span class="emo">🛰️</span> Starlink:</span>
                         <span class="data-value counter" data-target="11200">0</span>
                     </div>
                     <div class="data-row">
-                        <span class="data-label">🇺🇸 США, вместе со Starlink:</span>
+                        <span class="data-label"><span class="emo">🇺🇸</span> США, вместе со Starlink:</span>
                         <span class="data-value counter" data-target="13100">0</span>
                     </div>
                     <div class="data-row">
-                        <span class="data-label">🇨🇳 Китай:</span>
+                        <span class="data-label"><span class="emo">🇨🇳</span> Китай:</span>
                         <span class="data-value counter" data-target="1600">0</span>
                     </div>
                     <div class="data-row">
-                        <span class="data-label">🇷🇺 Россия и СНГ:</span>
+                        <span class="data-label"><span class="emo">🇷🇺</span> Россия и СНГ:</span>
                         <span class="data-value counter" data-target="380">0</span>
                     </div>
                 </div>
@@ -159,7 +181,7 @@
         </div>
 
         <div class="map-container reveal">
-            <h3>🗺️ Карта пролётов в реальном времени</h3>
+            <h3><span class="emo">🗺️</span> Карта пролётов в реальном времени</h3>
             <div id="iss-map"></div>
             <p class="map-info">Следующий пролёт МКС над Москвой (выше 10° над горизонтом): <strong id="next-pass">расчёт...</strong></p>
             <p class="live-source" id="next-pass-details"></p>
@@ -170,35 +192,35 @@
 <!-- ВОЗМОЖНОСТИ -->
 <section class="features" id="features">
     <div class="container">
-        <h2 class="section-title reveal">🚀 Что умеет конструктор</h2>
+        <h2 class="section-title reveal"><span class="emo">🚀</span> Что умеет конструктор</h2>
         <div class="features-grid">
             <div class="feature-card reveal">
-                <div class="feature-icon">📦</div>
+                <div class="feature-icon emo">📦</div>
                 <h3 id="modules-count">Десятки модулей</h3>
                 <p>Сборка drag & drop из реальных компонентов спутника</p>
             </div>
             <div class="feature-card reveal">
-                <div class="feature-icon">🎨</div>
+                <div class="feature-icon emo">🎨</div>
                 <h3>3D модель</h3>
                 <p>Визуализация спутника в Three.js с вращением</p>
             </div>
             <div class="feature-card reveal">
-                <div class="feature-icon">🧮</div>
+                <div class="feature-icon emo">🧮</div>
                 <h3>Физика орбит</h3>
                 <p>Законы Кеплера, уравнение Циолковского</p>
             </div>
             <div class="feature-card reveal">
-                <div class="feature-icon">🛰️</div>
+                <div class="feature-icon emo">🛰️</div>
                 <h3>3 орбиты</h3>
                 <p>LEO, MEO, GEO — реальные параметры</p>
             </div>
             <div class="feature-card reveal">
-                <div class="feature-icon">⚡</div>
+                <div class="feature-icon emo">⚡</div>
                 <h3>Энергобаланс</h3>
                 <p>Автоматический расчёт мощности</p>
             </div>
             <div class="feature-card reveal">
-                <div class="feature-icon">🔬</div>
+                <div class="feature-icon emo">🔬</div>
                 <h3>Научные данные</h3>
                 <p>Положение МКС в реальном времени и расчёт её пролётов</p>
             </div>
@@ -207,7 +229,7 @@
 </section>
 <section class="orbit-calculator reveal" id="calculator">
     <div class="container">
-        <h2 class="section-title">🧮 Калькулятор орбитальной механики</h2>
+        <h2 class="section-title"><span class="emo">🧮</span> Калькулятор орбитальной механики</h2>
         <p class="section-subtitle">Измените высоту орбиты и посмотрите, как изменится скорость спутника</p>
 
         <div class="calc-card">
@@ -236,28 +258,28 @@
 <!-- ОБРАЗОВАНИЕ -->
 <section class="education" id="education">
     <div class="container">
-        <h2 class="section-title reveal">📚 Образовательная ценность</h2>
+        <h2 class="section-title reveal"><span class="emo">📚</span> Образовательная ценность</h2>
         <p class="section-subtitle reveal">Связь с ФГОС по физике и астрономии (7-11 класс)</p>
 
         <div class="edu-content">
             <div class="edu-card reveal">
-                <h3>📖 Чему научится школьник:</h3>
+                <h3><span class="emo">📖</span> Чему научится школьник:</h3>
                 <ul>
-                    <li>✅ Законы Кеплера и орбитальная механика</li>
-                    <li>✅ Уравнение Циолковского</li>
-                    <li>✅ Энергетический баланс КА</li>
-                    <li>✅ Подсистемы спутника (EPS, COM, AOCS, TCS)</li>
-                    <li>✅ Первая космическая скорость: v = √(gR)</li>
+                    <li><span class="emo">✅</span> Законы Кеплера и орбитальная механика</li>
+                    <li><span class="emo">✅</span> Уравнение Циолковского</li>
+                    <li><span class="emo">✅</span> Энергетический баланс КА</li>
+                    <li><span class="emo">✅</span> Подсистемы спутника (EPS, COM, AOCS, TCS)</li>
+                    <li><span class="emo">✅</span> Первая космическая скорость: v = √(gR)</li>
                 </ul>
             </div>
 
             <div class="edu-cards-row">
                 <div class="edu-card-small reveal">
-                    <h3>👨‍🏫 Учителям</h3>
+                    <h3><span class="emo">👨‍🏫</span> Учителям</h3>
                     <p>Наглядный конструктор, который можно показать на уроках физики и астрономии</p>
                 </div>
                 <div class="edu-card-small reveal">
-                    <h3>🎯 Профориентация</h3>
+                    <h3><span class="emo">🎯</span> Профориентация</h3>
                     <p>Инженер-конструктор, баллистик, связист, системный инженер</p>
                 </div>
             </div>
@@ -268,10 +290,10 @@
 <!-- CTA -->
 <section class="cta-section">
     <div class="container">
-        <h2 class="cta-title reveal">🚀 Готов собрать свой спутник?</h2>
+        <h2 class="cta-title reveal"><span class="emo">🚀</span> Готов собрать свой спутник?</h2>
         <p class="cta-subtitle reveal">Выбери орбиту, установи модули и проверь, долетит ли он</p>
-        <a href="index.html" class="btn-primary btn-large reveal">🚀 Начать миссию</a>
-        <p class="cta-footer reveal">🎓 Проект для Всероссийского конкурса 2026</p>
+        <a href="index.html" class="btn-primary btn-large reveal"><span class="emo">🚀</span> Начать миссию</a>
+        <p class="cta-footer reveal"><span class="emo">🎓</span> Проект для Всероссийского конкурса 2026</p>
     </div>
 </section>
 
@@ -280,7 +302,7 @@
     <div class="container">
         <div class="footer-content">
             <div class="footer-logo">
-                <span>🛰️</span>
+                <span class="emo">🛰️</span>
                 <span>ORBIT LOGIC</span>
             </div>
             <div class="footer-links">

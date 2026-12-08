@@ -1,3 +1,7 @@
+// Светлая тема — основная; старый неон включается адресом ?theme=dark (см. start.html)
+const LIGHT = document.documentElement.dataset.theme === 'light';
+const ACCENT = '#EF3443';
+
 // === НАВИГАЦИЯ ===
 const navbar = document.getElementById('navbar');
 const burger = document.getElementById('burger');
@@ -13,16 +17,28 @@ window.addEventListener('scroll', () => {
 });
 
 // Мобильное меню
-burger.addEventListener('click', () => {
-    navLinks.style.display = navLinks.style.display === 'flex' ? 'none' : 'flex';
-});
+function setMenu(open) {
+    navbar.classList.toggle('open', open);
+    burger.setAttribute('aria-expanded', String(open));
+}
+
+if (LIGHT) {
+    burger.addEventListener('click', () => setMenu(!navbar.classList.contains('open')));
+    navLinks.querySelectorAll('a').forEach(a => a.addEventListener('click', () => setMenu(false)));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
+    window.addEventListener('resize', () => { if (window.innerWidth > 900) setMenu(false); });
+} else {
+    burger.addEventListener('click', () => {
+        navLinks.style.display = navLinks.style.display === 'flex' ? 'none' : 'flex';
+    });
+}
 
 // === ПАРАЛЛАКС ЭФФЕКТ ===
 const hero = document.querySelector('.hero');
 const earthContainer = document.querySelector('.earth-container');
 const stars = document.querySelector('.stars');
 
-if (hero && earthContainer && stars) {
+if (!LIGHT && hero && earthContainer && stars) {
     hero.addEventListener('mousemove', (e) => {
         const xAxis = (window.innerWidth / 2 - e.pageX) / 50;
         const yAxis = (window.innerHeight / 2 - e.pageY) / 50;
@@ -38,7 +54,7 @@ if (hero && earthContainer && stars) {
 }
 
 // === ЭФФЕКТ СВЕЧЕНИЯ КАРТОЧЕК ===
-document.querySelectorAll('.feature-card, .live-card').forEach(card => {
+if (!LIGHT) document.querySelectorAll('.feature-card, .live-card').forEach(card => {
     card.addEventListener('mousemove', (e) => {
         const rect = card.getBoundingClientRect();
         const x = e.clientX - rect.left;
@@ -111,7 +127,15 @@ if (slider) {
     const R = 6371;
     const GM = 398600.4418;
 
+    // Закрашенная часть дорожки ползунка (светлая тема)
+    const paintSlider = () => {
+        const fill = (slider.value - slider.min) / (slider.max - slider.min) * 100;
+        slider.style.setProperty('--fill', fill + '%');
+    };
+    if (LIGHT) paintSlider();
+
     slider.addEventListener('input', (e) => {
+        if (LIGHT) paintSlider();
         const h = parseInt(e.target.value);
         altValue.textContent = h.toLocaleString('ru-RU');
 
@@ -122,15 +146,16 @@ if (slider) {
         v1Speed.textContent = v.toFixed(2);
         orbitPeriod.textContent = T.toFixed(1);
 
+        // В светлой теме цвет не меняем: текст остаётся чёрным
         if (h < 2000) {
             orbitType.textContent = 'LEO (НОО)';
-            orbitType.style.color = '#00f0ff';
+            if (!LIGHT) orbitType.style.color = '#00f0ff';
         } else if (h < 35786) {
             orbitType.textContent = 'MEO (Средняя)';
-            orbitType.style.color = '#ffaa00';
+            if (!LIGHT) orbitType.style.color = '#ffaa00';
         } else {
             orbitType.textContent = 'GEO (Геостационарная)';
-            orbitType.style.color = '#ff0055';
+            if (!LIGHT) orbitType.style.color = '#ff0055';
         }
     });
 }
@@ -226,7 +251,7 @@ function addBaseMap(map, index) {
         addBaseMap(map, index + 1);
     });
     layers.forEach(layer => layer.addTo(map));
-    if (base.dark) {
+    if (base.dark && !LIGHT) {
         const pane = layers[0].getContainer();
         if (pane) pane.style.filter = MAP_DARK_FILTER;
     }
@@ -240,7 +265,7 @@ function initMap() {
         const note = document.createElement('p');
         note.className = 'map-info';
         note.style.padding = '40px 20px';
-        note.textContent = '🗺️ Карта недоступна: не загрузилась библиотека карт (нужен интернет). Координаты МКС выше обновляются.';
+        note.textContent = (LIGHT ? '' : '🗺️ ') + 'Карта недоступна: не загрузилась библиотека карт (нужен интернет). Координаты МКС выше обновляются.';
         mapEl.appendChild(note);
         return;
     }
@@ -258,24 +283,27 @@ function initMap() {
     addBaseMap(issMap);
 
     const issIcon = L.divIcon({
-        html: '<div style="font-size:28px;filter:drop-shadow(0 0 15px #00f0ff);animation:issPulse 2s infinite;">🛰️</div>',
+        html: LIGHT
+            ? '<span class="iss-dot"></span>'
+            : '<div style="font-size:28px;filter:drop-shadow(0 0 15px #00f0ff);animation:issPulse 2s infinite;">🛰️</div>',
         className: 'iss-icon-custom',
-        iconSize: [35, 35],
-        iconAnchor: [17, 17]
+        iconSize: LIGHT ? [18, 18] : [35, 35],
+        iconAnchor: LIGHT ? [9, 9] : [17, 17]
     });
 
     issMarker = L.marker([0, 0], {icon: issIcon}).addTo(issMap);
+    const mapColor = LIGHT ? ACCENT : '#00f0ff';
     trackLine = L.polyline([], {
-        color: '#00f0ff',
+        color: mapColor,
         weight: 2,
         opacity: 0.7,
         dashArray: '5, 10'
     }).addTo(issMap);
 
     issCircle = L.circle([0, 0], {
-        color: '#00f0ff',
-        fillColor: '#00f0ff',
-        fillOpacity: 0.1,
+        color: mapColor,
+        fillColor: mapColor,
+        fillOpacity: LIGHT ? 0.08 : 0.1,
         radius: 2000000,
         weight: 1
     }).addTo(issMap);
@@ -362,7 +390,8 @@ document.querySelectorAll('a[href="index.html"]').forEach(link => {
                 text.textContent = count;
             } else {
                 text.textContent = 'ЗАПУСК!';
-                text.style.color = '#00ff88';
+                if (LIGHT) text.classList.add('go');
+                else text.style.color = '#00ff88';
                 clearInterval(interval);
                 setTimeout(() => {
                     window.location.href = url;
