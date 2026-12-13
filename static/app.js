@@ -1,8 +1,8 @@
 // ====================================================================
-//  ORBIT LOGIC — app.js  (полная переработка)
+//  ORBIT LOGIC — конструктор спутника
 //  • Единый каталог modules.json с бэкенда (GET /modules)
 //  • Экземпляры модулей (несколько панелей/аккумуляторов)
-//  • UID-идентификация, раскладка по азимуту
+//  • Установка и снятие модулей по точкам крепления
 //  • Физический баланс энергии
 // ====================================================================
 
@@ -22,7 +22,6 @@ const DEFAULT_THEME = 'neon';
 
 // === БАЗА МОДУЛЕЙ ===
 // Единственный источник — modules.json на сервере; клиент получает его через GET /modules
-// (loadCatalog). Здесь данные НЕ дублируются: раньше копия в app.js расходилась с app.py.
 let CATALOG = null;           // полный ответ /modules
 let modulesByType = {};       // type -> id -> модуль (поля как в modules.json + maxCopies)
 
@@ -31,7 +30,6 @@ let currentSatelliteType = null;
 let modulesDB = {};
 let installedModules = [];          // массив ID С ПОВТОРАМИ
 let moduleMeshes = {};              // uid -> THREE.Group
-let uidByObject = new Map();        // object.uuid -> uid
 let instanceSeq = 0;
 let selectedOrbit = null;
 let ALLOWED_ORBITS = {};          // из modules.json (types.*.orbits)
@@ -43,7 +41,7 @@ let isDragging = false;
 let is3DInitialized = false;
 let assemblyFrame = null;
 
-// === API ===
+// === ЗАПРОСЫ К СЕРВЕРУ ===
 // Сервер отдаёт и страницы, и API с одного адреса, поэтому путь относительный.
 // Если открыть index.html просто файлом (file://), обращаемся к локальному серверу.
 const API_BASE = location.protocol === 'file:' ? 'http://localhost:5000' : '';
@@ -52,9 +50,68 @@ const SERVER_HINT = location.protocol === 'file:' || location.hostname === 'loca
     ? 'Запустите app.py (python app.py) и повторите попытку'
     : 'Попробуйте ещё раз через минуту';
 
-// ============================================================
-//  СИНХРОНИЗАЦИЯ КАТАЛОГА С БЭКЕНДОМ
-// ============================================================
+const CALC_TIMEOUT_MS = 8000;
+
+// До окончания загрузки все вызовы одного каталога ждут один и тот же результат.
+// После ошибки кнопку «Повторить» можно использовать сразу.
+function sharedRequest(load) {
+    let pending = null;
+    return () => {
+        if (!pending) pending = load().finally(() => { pending = null; });
+        return pending;
+    };
+}
+
+async function fetchCatalog(path) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), CALC_TIMEOUT_MS);
+    try {
+        const response = await fetch(API_BASE + path, {signal: ctrl.signal});
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        return await response.json();
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+// Для /calculate ответ с ошибкой HTTP тоже может содержать причину отказа.
+async function requestCalculation(payload) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), CALC_TIMEOUT_MS);
+    let res, data;
+    try {
+        res = await fetch(API_BASE + '/calculate', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload),
+            signal: ctrl.signal
+        });
+        try {
+            data = await res.json();
+        } catch (e) {
+            if (ctrl.signal.aborted) throw e;
+            // Сохраняем отдельное сообщение для ответа, который не удалось разобрать.
+        }
+    } catch (e) {
+        // сеть недоступна, сервер не запущен или не ответил за CALC_TIMEOUT_MS
+        return {
+            success: false,
+            unavailable: true,
+            message: '🔌 Сервер расчёта недоступен. Запуск не подтверждён.\n' +
+                SERVER_HINT + ' — сборка сохранена.'
+        };
+    } finally {
+        clearTimeout(timer);
+    }
+
+    if (data && typeof data === 'object' && typeof data.success === 'boolean') return data;
+
+    return {
+        success: false,
+        message: `⚠️ Сервер вернул некорректный ответ (HTTP ${res.status}). Запуск не подтверждён.`
+    };
+}
+
 // ============================================================
 //  КАТАЛОГ: GET /modules (единый modules.json на сервере)
 // ============================================================
@@ -133,28 +190,6 @@ function catalogBanner(text, retry) {
     document.getElementById('catalogRetryBtn').hidden = !retry;
 }
 
-// До окончания загрузки все вызовы одного каталога ждут один и тот же результат.
-// После ошибки кнопку «Повторить» можно использовать сразу.
-function sharedRequest(load) {
-    let pending = null;
-    return () => {
-        if (!pending) pending = load().finally(() => { pending = null; });
-        return pending;
-    };
-}
-
-async function fetchCatalog(path) {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), CALC_TIMEOUT_MS);
-    try {
-        const response = await fetch(API_BASE + path, {signal: ctrl.signal});
-        if (!response.ok) throw new Error('HTTP ' + response.status);
-        return await response.json();
-    } finally {
-        clearTimeout(timer);
-    }
-}
-
 const loadCatalog = sharedRequest(async () => {
     catalogBanner('⏳ Загружаю каталог модулей…');
     try {
@@ -201,9 +236,8 @@ async function selectSatelliteType(type) {
             setTimeout(build, 100);
             return;
         }
-        clearSatellite();
+        rebuildSatelliteBase(type);  // перед созданием корпуса очищает прежнюю сборку
         buildWarehouse();
-        rebuildSatelliteBase(type);
         applyOrbitRestrictions();
         resize3D();
         updateTelemetry();
@@ -481,9 +515,8 @@ function setupModuleDialog() {
     // клик по затемнённому фону вокруг окна закрывает его
     dlg.addEventListener('click', e => { if (e.target === dlg) closeModuleInfo(); });
     document.getElementById('mdInstall').addEventListener('click', () => {
-        const m = modulesDB[moduleInfoId];
-        if (!m) return;
-        installModule(moduleInfoId, getDefaultPosition(m.zone));
+        if (!modulesDB[moduleInfoId]) return;
+        installModule(moduleInfoId);
         refreshModuleInfoCount();
     });
 }
@@ -508,14 +541,9 @@ function clearSatellite() {
         }
     }
     moduleMeshes = {};
-    uidByObject.clear();
     installedModules = [];
     if (typeof resetModuleSlots === 'function') resetModuleSlots();   // models3d.js: все точки крепления снова свободны
 }
-
-// ============================================================
-//  КОРПУСА СПУТНИКОВ — см. models3d.js (rebuildSatelliteBase)
-// ============================================================
 
 // ============================================================
 //  DRAG & DROP
@@ -540,24 +568,9 @@ function setupDragDrop() {
         raycaster.setFromCamera(mouse, camera);
         const hits = raycaster.intersectObjects(satelliteGroup.children, true);
         // Точка попадания — в мировых координатах, а точки крепления заданы в системе спутника
-        const point = hits.length ? satelliteGroup.worldToLocal(hits[0].point.clone()) : getDefaultPosition(modulesDB[moduleId].zone);
+        const point = hits.length ? satelliteGroup.worldToLocal(hits[0].point.clone()) : null;
         installModule(moduleId, point, hits.length > 0);
     });
-}
-
-function getDefaultPosition(zone) {
-    switch (zone) {
-        case 'top':
-            return new THREE.Vector3(0, 1.5, 0);
-        case 'bottom':
-            return new THREE.Vector3(0, -1.5, 0);
-        case 'side':
-            return new THREE.Vector3(1.5, 0, 0);
-        case 'front':
-            return new THREE.Vector3(0, 0, 1.5);
-        default:
-            return new THREE.Vector3(0, 0, 0);
-    }
 }
 
 // ============================================================
@@ -578,10 +591,7 @@ function installModule(moduleId, position, snap) {
     const placed = placeModule(uid, moduleId, mod, position, snap);
     if (!placed) return;
     const mesh = placed.mesh;
-    mesh.userData.uid = uid;
-    mesh.traverse(o => {
-        if (o.isMesh) uidByObject.set(o.uuid, uid);
-    });
+    mesh.userData.uid = uid;   // при двойном клике ищем эту группу по цепочке родителей
 
     satelliteGroup.add(mesh);
     moduleMeshes[uid] = mesh;
@@ -598,7 +608,6 @@ function removeModuleByUid(uid) {
     if (!mesh) return;
     const id = uid.split('#')[0];
     satelliteGroup.remove(mesh);
-    mesh.traverse(o => uidByObject.delete(o.uuid));
     disposeObject(mesh);
     delete moduleMeshes[uid];
     releaseModuleSlot(uid);              // точка крепления свободна: следующий модуль встанет на её место
@@ -705,9 +714,6 @@ function computeTelemetry(type, moduleIds, db, orbitKey) {
     };
 }
 
-// ============================================================
-//  ПАНЕЛЬ ТЕЛЕМЕТРИИ (разметка — в index.html, оформление — в style.css)
-// ============================================================
 // Предварительная проверка сборки по тем же правилам, что calculate() в app.py.
 // Окончательное решение всё равно принимает сервер.
 function preflightChecks(type, ids, orbitKey, t) {
@@ -734,6 +740,7 @@ function preflightChecks(type, ids, orbitKey, t) {
     return checks;
 }
 
+// === ПАНЕЛЬ ТЕЛЕМЕТРИИ ===
 function updateTelemetry() {
     const select = document.getElementById('telemetryOrbitSelect');
     // Недоступные типу орбиты нельзя выбрать и в телеметрии
@@ -812,7 +819,7 @@ function refreshOrbitCardTexts() {
 }
 
 // ============================================================
-//  БЛОКИРОВКА ОРБИТ ДЛЯ CubeSat
+//  ДОСТУПНЫЕ ОРБИТЫ ДЛЯ ВЫБРАННОГО КОРПУСА
 // ============================================================
 function applyOrbitRestrictions() {
     refreshOrbitCardTexts();
@@ -1352,45 +1359,7 @@ function openLauncherSources(id) {
 // Итог запуска определяет ТОЛЬКО сервер (/calculate). Если сервер недоступен,
 // успех не имитируется: правила проверки живут на бэкенде, и дублировать их
 // на клиенте нельзя — они бы расходились.
-const CALC_TIMEOUT_MS = 8000;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-
-async function requestCalculation(payload) {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), CALC_TIMEOUT_MS);
-    let res, data;
-    try {
-        res = await fetch(API_BASE + '/calculate', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify(payload),
-            signal: ctrl.signal
-        });
-        try {
-            data = await res.json();
-        } catch (e) {
-            if (ctrl.signal.aborted) throw e;
-            // Сохраняем отдельное сообщение для ответа, который не удалось разобрать.
-        }
-    } catch (e) {
-        // сеть недоступна, сервер не запущен или не ответил за CALC_TIMEOUT_MS
-        return {
-            success: false,
-            unavailable: true,
-            message: '🔌 Сервер расчёта недоступен. Запуск не подтверждён.\n' +
-                SERVER_HINT + ' — сборка сохранена.'
-        };
-    } finally {
-        clearTimeout(timer);
-    }
-
-    if (data && typeof data === 'object' && typeof data.success === 'boolean') return data;
-
-    return {
-        success: false,
-        message: `⚠️ Сервер вернул некорректный ответ (HTTP ${res.status}). Запуск не подтверждён.`
-    };
-}
 
 async function launchSatellite() {
     if (!selectedOrbit) return;
@@ -1813,6 +1782,19 @@ function renderFailure(data) {
     }));
 }
 
+function renderSuccess(data) {
+    const title = document.getElementById('resultTitle');
+    title.textContent = '🎉 Успешный запуск!';
+    title.style.color = '#00ff88';
+    // Переносы строк показывает CSS (white-space: pre-line) — HTML из ответа не вставляем
+    setText('resultMessage', data.message || '');
+    document.getElementById('resultModules').hidden = false;
+    document.getElementById('backToBuildBtn').hidden = true;
+    renderKpis(data);
+    renderModules();
+    renderAnalog(data.analog, data);
+}
+
 function showResult(data) {
     setTimeout(() => {
         const box = document.getElementById('launchResult');
@@ -1827,20 +1809,8 @@ function showResult(data) {
         document.getElementById('resultGrid').hidden = !data.success;
         document.getElementById('failPanel').hidden = !!data.success;
 
-        if (data.success) {
-            const title = document.getElementById('resultTitle');
-            title.textContent = '🎉 Успешный запуск!';
-            title.style.color = '#00ff88';
-            // Переносы строк показывает CSS (white-space: pre-line) — HTML из ответа не вставляем
-            setText('resultMessage', data.message || '');
-            document.getElementById('resultModules').hidden = false;
-            document.getElementById('backToBuildBtn').hidden = true;
-            renderKpis(data);
-            renderModules();
-            renderAnalog(data.analog, data);
-        } else {
-            renderFailure(data);
-        }
+        if (data.success) renderSuccess(data);
+        else renderFailure(data);
     }, 1000);
 }
 function returnToAssemblyAfterFailure() {
