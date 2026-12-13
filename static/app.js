@@ -864,6 +864,7 @@ function showOrbitScreen() {
         return;
     }
     showAssembly(false);
+    window.Cosmo?.preloadPhotos();
     document.getElementById('orbitScreen').style.display = 'flex';
     selectedOrbit = null;
     selectedSite = null;

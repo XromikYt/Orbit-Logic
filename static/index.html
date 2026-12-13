@@ -656,6 +656,20 @@
     <script src="stagelab.js"></script>
     <script src="globe3d.js"></script>
     <script src="cosmo.js"></script>
+    <script>
+        // Запрашиваем каталоги параллельно с JS. При открытии HTML с диска адрес API другой.
+        if (location.protocol !== 'file:') {
+            for (const href of ['/modules', '/launchers']) {
+                const link = document.createElement('link');
+                link.rel = 'preload';
+                link.as = 'fetch';
+                link.crossOrigin = 'anonymous';
+                link.fetchPriority = 'low';
+                link.href = href;
+                document.head.appendChild(link);
+            }
+        }
+    </script>
     <script src="app.js"></script>
 
 </body>

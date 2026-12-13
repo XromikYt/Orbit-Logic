@@ -52,10 +52,12 @@
     // ---------- фото космодрома: настоящий снимок всегда вместе с автором и лицензией (launchers.json) ----------
     function photoFigure(ph) {
         const figure = el('figure', 'gs-art');
-        const img = el('img');
+        const img = pendingPhotos.get(ph) || el('img');
+        pendingPhotos.set(ph, null);   // больше не удерживаем снимок и не загружаем его заранее
         img.alt = ph.caption;
         img.onerror = () => figure.remove();                       // нет файла — не показываем пустую рамку
-        img.src = ph.file;
+        // Если предварительная загрузка не удалась, запросим снимок при открытии.
+        if (!img.src || (img.complete && !img.naturalWidth)) img.src = ph.file;
         const link = (text, url) => {
             const a = el('a', '', text);
             a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
@@ -366,9 +368,19 @@
     window.addEventListener('load', async () => {
         const data = LAUNCH || await loadLaunchers();
         if (!(data && data.cosmodromes && data.globe && window.GlobeScene)) return;
-        const photos = () => Object.values(data.cosmodromes).forEach(c => { if (c.photo) new Image().src = c.photo.file; });
-        GlobeScene.preload(data.globe.texture).then(photos, photos);          // сначала Земля, потом фото космодромов
+        GlobeScene.preload(data.globe.texture).catch(() => {});   // при открытии глобуса загрузка повторится
     });
+
+    // Снимки понадобятся после выбора орбиты. Храним их до первого показа карточки.
+    const pendingPhotos = new WeakMap();
+    function preloadPhotos() {
+        for (const {photo} of Object.values(LAUNCH?.cosmodromes || {})) {
+            if (!photo || pendingPhotos.has(photo)) continue;
+            const img = new Image();
+            img.src = photo.file;
+            pendingPhotos.set(photo, img);
+        }
+    }
 
     function showTip(ll) {
         const tip = document.getElementById('glTip');
@@ -398,5 +410,5 @@
         document.getElementById('orbitScreen').style.display = 'flex';
     }
 
-    window.Cosmo = {open, close, backToOrbit, showAll: () => showWhole(), openSite, openEarth, launchMath, speedAt, rotationAt, equatorSpeed: V_EQ};
+    window.Cosmo = {open, close, backToOrbit, preloadPhotos, showAll: () => showWhole(), openSite, openEarth, launchMath, speedAt, rotationAt, equatorSpeed: V_EQ};
 })();

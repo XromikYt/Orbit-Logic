@@ -56,6 +56,49 @@
         return texture.ready;
     }
 
+    // Для приближения есть исходный снимок NASA. На общем плане достаточно основной карты.
+    const BASE_MAP = 'img/earth/earth_4096.jpg';
+    const DETAIL_MAP = 'img/earth/earth_5400.jpg';  // NASA Blue Marble, август 2004, та же проекция
+    let detailRequested = false;
+
+    function useDetail() {
+        const caps = renderer.capabilities, network = navigator.connection;
+        if (detailRequested || !window.createImageBitmap || !caps.isWebGL2 || caps.maxTextureSize < 5400 ||
+            network?.saveData || ['slow-2g', '2g', '3g'].includes(network?.effectiveType) ||
+            texture?.url !== BASE_MAP || !earthMesh.material.map) return;
+
+        detailRequested = true;
+        // Декодируем JPEG заранее, чтобы не делать это в кадре анимации.
+        const loader = new THREE.ImageBitmapLoader();
+        loader.setOptions({imageOrientation: 'flipY', premultiplyAlpha: 'none'});
+        loader.load(DETAIL_MAP, bitmap => {
+            const tex = new THREE.Texture(bitmap);
+            tex.flipY = false;
+            tex.needsUpdate = true;
+            const material = earthMesh.material;
+            tex.anisotropy = caps.getMaxAnisotropy();
+            material.map.dispose();
+            material.map = tex;
+            texture.ready = Promise.resolve(tex);   // больше не удерживаем исходную карту
+        }, undefined, () => {
+            // Основная карта остаётся на экране. Новая попытка возможна при следующем подлёте.
+            detailRequested = false;
+        });
+    }
+
+    // Локально восстанавливаем мелкие детали, сглаженные при выборе уровня текстуры.
+    // Мип-карты и анизотропная фильтрация остаются включёнными.
+    function surfaceDetail(shader) {
+        shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+            #ifdef USE_MAP
+                vec4 surface = texture2D(map, vUv, -0.32);
+                vec3 soft = texture2D(map, vUv, 1.15).rgb;
+                surface.rgb += 0.32 * clamp(surface.rgb - soft, -0.14, 0.14);
+                diffuseColor *= mapTexelToLinear(clamp(surface, 0.0, 1.0));
+            #endif
+        `);
+    }
+
     function atmosphere() {
         return new THREE.Mesh(new THREE.SphereGeometry(1.14, 64, 48), new THREE.ShaderMaterial({
             vertexShader: 'varying vec3 vN; void main() { vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -218,6 +261,7 @@
         const c = sites[id];
         if (!c) return;
         focused = id;
+        useDetail();
         zoom = 1;
         goal = {spin: spinFor(c.lon), yaw: 0, pitch: c.lat * D2R, dist: SITE_DIST};
         Object.entries(labels).forEach(([k, b]) => b.classList.toggle('active', k === id));
@@ -360,7 +404,9 @@
         canvas.addEventListener('pointerleave', () => { hovering = false; if (api.onHover) api.onHover(null); });
         canvas.addEventListener('wheel', e => {
             e.preventDefault();
+            const previousZoom = zoom;
             zoom = Math.max(0.6, Math.min(1.45, zoom * (e.deltaY > 0 ? 1.08 : 0.92)));
+            if (previousZoom >= 1 && zoom < 1) useDetail();
         }, {passive: false});
     }
 
@@ -402,7 +448,8 @@
             scene.add(view);
 
             const material = new THREE.MeshPhongMaterial({color: 0x1b3f73, shininess: 7, specular: 0x14202f});
-            earthMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96), material);
+            material.onBeforeCompile = surfaceDetail;
+            earthMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 192, 128), material);
             spinGroup.add(earthMesh);
             loadTexture(textureUrl).then(tex => {
                 tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -410,6 +457,7 @@
                 material.color.set(0xffffff);
                 material.needsUpdate = true;
                 host.classList.add('textured');
+                if (focused || zoom < 1) useDetail();
             }, () => {
                 console.warn('Глобус: снимок Земли не загрузился', textureUrl);
                 host.classList.add('no-texture');

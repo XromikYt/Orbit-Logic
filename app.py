@@ -1,8 +1,10 @@
+import gzip
 import json
 import math
 import os
 import zlib
 from collections import Counter
+from functools import lru_cache
 
 from flask import Flask, jsonify, request
 
@@ -726,6 +728,50 @@ def bad_request(message):
         "mass": 0,
         "energy": 0
     }), 400
+
+
+# Изменяемые адреса: браузер хранит копию, но при каждом открытии сверяет её с сервером.
+# Сжимаем только публичные данные сайта. Результаты расчётов здесь не кэшируются.
+_CATALOG_ENDPOINTS = {'get_modules', 'get_launchers', 'get_module_count'}
+_TEXT_TYPES = {'text/html', 'text/css', 'text/javascript', 'application/javascript'}
+
+
+@lru_cache(maxsize=24)
+def _gzip_body(body):
+    # Ключ — сами байты. Даже при совпадении длины новый файл сожмётся заново.
+    return gzip.compress(body, compresslevel=6, mtime=0)
+
+
+@app.after_request
+def cache_site_resources(response):
+    if request.method not in ('GET', 'HEAD') or response.status_code not in (200, 304):
+        return response
+
+    if request.endpoint in _CATALOG_ENDPOINTS:
+        response.cache_control.no_cache = True
+        response.add_etag()
+        response.make_conditional(request)
+        if request.endpoint == 'get_module_count':
+            return response  # 13 байт, заголовок gzip был бы больше самого ответа
+    elif request.endpoint not in ('static', 'home') or response.mimetype not in _TEXT_TYPES:
+        return response
+
+    response.vary.add('Accept-Encoding')
+    if ('Content-Encoding' in response.headers
+            or request.accept_encodings.best_match(['gzip', 'identity']) != 'gzip'):
+        return response
+
+    tag, _ = response.get_etag()
+    if tag:
+        response.set_etag(tag, weak=True)  # одинаковое содержимое, разное представление
+    if response.status_code != 200:
+        return response
+
+    # send_static_file обычно передаёт поток напрямую. Здесь нужны байты HTML, CSS или JS.
+    response.direct_passthrough = False
+    response.set_data(_gzip_body(response.get_data()))
+    response.headers['Content-Encoding'] = 'gzip'
+    return response
 
 
 @app.route('/')

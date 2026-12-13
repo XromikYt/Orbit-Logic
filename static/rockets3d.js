@@ -574,6 +574,11 @@
 
         setData(launchers) {
             if (!scene) return false;
+            // При возврате к тому же набору и порядку носителей showAll() сам сбросит вид.
+            const ids = Object.keys(launchers), built = Object.keys(rockets);
+            if (data && ids.length === built.length &&
+                ids.every((id, i) => id === built[i] && launchers[id] === data[id])) return true;
+
             clearRockets();
             data = launchers;
             Object.entries(launchers).forEach(([id, l]) => {

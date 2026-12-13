@@ -579,10 +579,13 @@
 
         show(id) {
             if (!scene || !BUILDERS[id]) return false;
-            if (current) { scene.remove(current.group); disposeModel(current); }
-            current = BUILDERS[id]();
-            currentId = id;
-            scene.add(current.group);
+            // Повторный выбор сбрасывает анимацию и камеру, модель остаётся той же.
+            if (currentId !== id || !current) {
+                if (current) { scene.remove(current.group); disposeModel(current); }
+                current = BUILDERS[id]();
+                currentId = id;
+                scene.add(current.group);
+            }
             playT = -1;
             setState('idle');
             current.update(-1);

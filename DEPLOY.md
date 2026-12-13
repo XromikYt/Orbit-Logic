@@ -16,7 +16,9 @@ orbit-logic/
     ├── models3d.js, deployers3d.js, rockets3d.js       3D-модели спутников, выпускателей и ракет
     ├── stagelab.js                                     расчёт «Почему ракете нужны ступени»
     ├── globe3d.js, cosmo.js                            Земля с космодромами и расчёт пуска
-    └── img/            картинки модулей и спутников, earth/earth_4096.jpg (снимок NASA)
+    └── img/            картинки модулей и спутников, earth/earth_4096.jpg (снимок NASA),
+                        earth/earth_5400.jpg (для приближения на глобусе),
+                        cosmodromes/ (фото космодромов; авторы и лицензии — в launchers.json)
 ```
 
 Адреса после публикации:
@@ -26,6 +28,12 @@ orbit-logic/
 
 > ⚠️ Файл `start.css` нужно положить в `static/` самостоятельно (взять из старой версии проекта).
 > Если его нет, при запуске сервер напишет: «Нет файла static/start.css».
+
+Обе текстуры используют одну и ту же карту [NASA Blue Marble за август 2004 года](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/#august). Для приближения используется исходный [JPEG 5400×2700](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography-bathymetry/august/world.topo.bathy.200408.3x5400x2700.jpg). Публикуйте оба файла в <code>static/img/earth/</code>.
+
+### Как проверить кэш после публикации
+
+Откройте вкладку Network в браузере с включённым кэшем. При первом входе на <code>/index.html</code> проверьте ответы для <code>/modules</code>, <code>/launchers</code>, CSS и JS. Если клиент принимает gzip, Flask сжимает их и добавляет <code>Vary: Accept-Encoding</code>. При обычной перезагрузке неизменившиеся каталоги должны пройти проверку по <code>ETag</code> с кодом 304. После изменения каталога проверьте, что приходит 200 с новыми данными и другим ETag. JPEG уже сжаты. Для HTML и каталогов сохраняйте проверку актуальности при каждом обращении.
 
 ## 1. Проверить у себя
 
