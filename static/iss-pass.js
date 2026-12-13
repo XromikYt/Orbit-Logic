@@ -28,7 +28,7 @@ const IssPass = (() => {
         {name: 'wheretheiss.at', url: 'https://api.wheretheiss.at/v1/satellites/25544/tles?format=text'}
     ];
 
-    let satrec = null, tle = null, pass = null, timer = 0;
+    let satrec = null, tle = null, pass = null, timer = 0, pending = null;
 
     // ---------- TLE: загрузка, проверка, кэш ----------
     // Контрольная сумма строки TLE: сумма цифр (минус считается за 1) по модулю 10
@@ -73,16 +73,23 @@ const IssPass = (() => {
         const cached = readCache();
         if (cached && Date.now() - cached.fetchedAt < CACHE_MAX_AGE_MS) return cached;
         for (const src of SOURCES) {
+            const ctrl = new AbortController();
+            pending = ctrl;
+            const timeout = setTimeout(() => ctrl.abort(), 10000);
             try {
-                const ctrl = new AbortController();
-                const t = setTimeout(() => ctrl.abort(), 10000);
-                const r = await fetch(src.url, {signal: ctrl.signal}).finally(() => clearTimeout(t));
+                const r = await fetch(src.url, {signal: ctrl.signal});
                 if (!r.ok) throw new Error('HTTP ' + r.status);
-                const fresh = {...parseTle(await r.text()), source: src.name, fetchedAt: Date.now()};
+                const text = await r.text();
+                if (pending !== ctrl) return null;
+                const fresh = {...parseTle(text), source: src.name, fetchedAt: Date.now()};
                 writeCache(fresh);
                 return fresh;
             } catch (e) {
+                if (pending !== ctrl) return null;  // вкладку скрыли, второй источник пока не нужен
                 console.warn(`TLE: ${src.name} недоступен —`, e.message);
+            } finally {
+                clearTimeout(timeout);
+                if (pending === ctrl) pending = null;
             }
         }
         if (cached) return cached;            // старый, но настоящий TLE лучше, чем ничего
@@ -194,7 +201,9 @@ const IssPass = (() => {
 
     async function refresh() {
         try {
-            tle = await loadTle();
+            const data = await loadTle();
+            if (!data || document.hidden) return;
+            tle = data;
             satrec = satellite.twoline2satrec(tle.line1, tle.line2);
             pass = findNextPass(Date.now());
             render();
@@ -207,6 +216,7 @@ const IssPass = (() => {
     // Раз в минуту обновляем «через N мин»; новый расчёт — когда пролёт закончился
     // или пора освежить TLE (кэш сам решает, нужно ли идти в сеть)
     function tick() {
+        if (document.hidden || pending) return;
         if (!tle || !pass || Date.now() > pass.end.getTime() || Date.now() - tle.fetchedAt > CACHE_MAX_AGE_MS) refresh();
         else render();
     }
@@ -218,12 +228,18 @@ const IssPass = (() => {
             return;
         }
         clearInterval(timer);
-        refresh();
+        tick();
         timer = setInterval(tick, 60000);
     }
 
+    function stop() {
+        clearInterval(timer);
+        pending?.abort();
+        pending = null;
+    }
+
     // _test — только для автотестов: проверка разбора TLE и поиска пролёта без сети
-    return {start, _test: {parseTle, checksumOk, tleEpoch, findNextPass, setTle: (l1, l2) => {
+    return {start, stop, _test: {parseTle, checksumOk, tleEpoch, findNextPass, setTle: (l1, l2) => {
         tle = {line1: l1, line2: l2, source: 'test', fetchedAt: Date.now()};
         satrec = satellite.twoline2satrec(l1, l2);
     }}};

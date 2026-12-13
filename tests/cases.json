@@ -1,0 +1,51 @@
+{
+  "sets": {
+    "cube": ["panel_small", "battery_li", "antenna_uhf", "gps_mod"],
+    "cylinder": ["panel_large", "battery_nih2", "antenna_comm", "gps", "engine_chem", "sband", "thermal", "gyro_large"],
+    "sphere": ["panel_flex", "battery_agzn", "battery_agzn", "antenna_dipole", "engine_resisto", "sband_mini", "thermal", "spin_stab", "dosimeter"],
+    "heavy": ["panel_large", "panel_large", "panel_large", "panel_large", "battery_nih2", "battery_nih2", "battery_nih2", "battery_nih2", "antenna_comm", "pdu_std", "sband", "camera_hd", "particle_detector", "radiometer_cyl", "gyro_large", "flywheel"]
+  },
+  "defaults": {
+    "site": "plesetsk",
+    "launcher": "soyuz21b",
+    "deployers": {"cubesat": "cubesat_container", "cylindrical": "ring_adapter", "spherical": "spring_pusher"}
+  },
+  "cases": {
+    "cube-leo": {
+      "type": "cubesat", "orbit": "LEO", "set": "cube",
+      "reference": {"mass": 2.0, "energy": 16.3, "battery_need_wh": 3.3, "period": 92.4}
+    },
+    "cylinder-leo": {
+      "type": "cylindrical", "orbit": "LEO", "set": "cylinder",
+      "reference": {"mass": 66.8, "energy": 352.2, "battery_need_wh": 40.4, "period": 92.4}
+    },
+    "cylinder-meo": {
+      "type": "cylindrical", "orbit": "MEO", "set": "cylinder",
+      "reference": {"mass": 95.5, "energy": 554.9, "battery_need_wh": 62.0, "period": 718.4}
+    },
+    "cylinder-geo": {
+      "type": "cylindrical", "orbit": "GEO", "set": "cylinder",
+      "reference": {"mass": 105.7, "energy": 573.6, "battery_need_wh": 77.6, "period": 1435.7}
+    },
+    "sphere-leo": {
+      "type": "spherical", "orbit": "LEO", "set": "sphere",
+      "reference": {"mass": 27.7, "energy": 59.3, "battery_need_wh": 37.1, "period": 92.4}
+    },
+    "sphere-meo": {
+      "type": "spherical", "orbit": "MEO", "set": "sphere",
+      "reference": {"mass": 37.6, "energy": 110.0, "battery_need_wh": 57.0, "period": 718.4}
+    },
+    "sphere-geo": {
+      "type": "spherical", "orbit": "GEO", "set": "sphere",
+      "reference": {"mass": 41.0, "energy": 114.6, "battery_need_wh": 71.3, "period": 1435.7}
+    },
+    "below-limit": {"type": "cylindrical", "orbit": "LEO", "set": "heavy", "add": ["radiator"], "mass": 149},
+    "at-limit": {"type": "cylindrical", "orbit": "LEO", "set": "heavy", "add": ["magnetometer_cyl", "startracker"], "mass": 150},
+    "over-limit": {"type": "cylindrical", "orbit": "LEO", "set": "heavy", "add": ["radiator", "uhf"], "mass": 151, "error": "макс. масса"},
+    "no-battery": {"type": "cubesat", "orbit": "LEO", "add": ["panel_small", "antenna_uhf", "gps_mod"], "error": "Батареи не хватит"},
+    "no-antenna": {"type": "cubesat", "orbit": "LEO", "add": ["panel_small", "battery_li", "camera_cmos"], "error": "Камера требует Антенну"},
+    "no-power": {"type": "cubesat", "orbit": "LEO", "add": ["battery_li", "antenna_uhf", "gps_mod"], "error": "Недостаточно энергии"},
+    "wrong-orbit": {"type": "cylindrical", "orbit": "GEO", "set": "cylinder", "launcher": "angara12", "failure": "carrier_orbit"},
+    "wrong-deployer": {"type": "cubesat", "orbit": "LEO", "set": "cube", "deployer": "ring_adapter", "failure": "deployer_type"}
+  }
+}

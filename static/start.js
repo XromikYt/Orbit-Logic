@@ -164,10 +164,10 @@ if (slider) {
 // Число берём из каталога сервера, чтобы оно не расходилось с modules.json; без ответа остаётся запасной текст
 const modulesCountEl = document.getElementById('modules-count');
 if (modulesCountEl && window.fetch) {
-    fetch('/modules')
+    fetch('/modules/count')
         .then(r => (r.ok ? r.json() : Promise.reject(new Error('catalog'))))
-        .then(catalog => {
-            const n = Object.values(catalog.modules).reduce((sum, list) => sum + Object.keys(list).length, 0);
+        .then(({count: n}) => {
+            if (!Number.isInteger(n) || n < 0) return;
             const m10 = n % 10, m100 = n % 100;
             const word = m10 === 1 && m100 !== 11 ? 'модуль'
                 : (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) ? 'модуля' : 'модулей';
@@ -309,12 +309,17 @@ function initMap() {
     }).addTo(issMap);
 }
 
+let positionTimer = 0, positionUpdates = null;
+
 async function fetchISSPosition() {
+    if (document.hidden || !positionUpdates) return;
+    const {signal} = positionUpdates;
     const badge = document.getElementById('iss-live-badge');
     try {
-        const response = await fetch('https://api.wheretheiss.at/v1/satellites/25544');
+        const response = await fetch('https://api.wheretheiss.at/v1/satellites/25544', {signal});
         if (!response.ok) throw new Error('API error');
         const data = await response.json();
+        if (signal.aborted) return;
         const lat = parseFloat(data.latitude);
         const lon = parseFloat(data.longitude);
         const altitude = parseFloat(data.altitude).toFixed(0);
@@ -341,6 +346,7 @@ async function fetchISSPosition() {
             trackLine.setLatLngs(splitTrack(issTrack));
         }
     } catch (error) {
+        if (signal.aborted) return;
         console.warn('ISS API недоступен:', error);
         if (badge) {
             badge.textContent = 'НЕТ СВЯЗИ';
@@ -354,11 +360,24 @@ async function fetchISSPosition() {
 }
 
 // Следующий пролёт МКС над Москвой считает iss-pass.js (TLE + модель SGP4)
-window.addEventListener('load', () => {
-    initMap();
+function syncISSUpdates() {
+    clearInterval(positionTimer);
+    positionUpdates?.abort();
+    if (document.hidden) {
+        positionUpdates = null;
+        IssPass.stop();
+        return;
+    }
+    positionUpdates = new AbortController();
     fetchISSPosition();
     IssPass.start();
-    setInterval(fetchISSPosition, 5000);
+    positionTimer = setInterval(fetchISSPosition, 5000);
+}
+
+window.addEventListener('load', () => {
+    initMap();
+    document.addEventListener('visibilitychange', syncISSUpdates);
+    syncISSUpdates();
 });
 
 // === ПЛАВНЫЙ СКРОЛЛ ===

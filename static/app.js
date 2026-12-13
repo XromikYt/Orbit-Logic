@@ -41,6 +41,7 @@ let scene, camera, renderer, satelliteGroup, autoRotate = true;
 let raycaster, mouse;
 let isDragging = false;
 let is3DInitialized = false;
+let assemblyFrame = null;
 
 // === API ===
 // Сервер отдаёт и страницы, и API с одного адреса, поэтому путь относительный.
@@ -132,14 +133,32 @@ function catalogBanner(text, retry) {
     document.getElementById('catalogRetryBtn').hidden = !retry;
 }
 
-async function loadCatalog() {
+// До окончания загрузки все вызовы одного каталога ждут один и тот же результат.
+// После ошибки кнопку «Повторить» можно использовать сразу.
+function sharedRequest(load) {
+    let pending = null;
+    return () => {
+        if (!pending) pending = load().finally(() => { pending = null; });
+        return pending;
+    };
+}
+
+async function fetchCatalog(path) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), CALC_TIMEOUT_MS);
+    try {
+        const response = await fetch(API_BASE + path, {signal: ctrl.signal});
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        return await response.json();
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+const loadCatalog = sharedRequest(async () => {
     catalogBanner('⏳ Загружаю каталог модулей…');
     try {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), CALC_TIMEOUT_MS);
-        const r = await fetch(API_BASE + '/modules', {signal: ctrl.signal}).finally(() => clearTimeout(timer));
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        const c = await r.json();
+        const c = await fetchCatalog('/modules');
         if (!isCatalog(c)) throw new Error('неверный формат');
         applyCatalog(c);
         cacheSet(c);
@@ -156,25 +175,27 @@ async function loadCatalog() {
         catalogBanner(`🔌 Нет связи с сервером: каталог модулей не загружен. ${SERVER_HINT} — кнопка «Повторить».`, true);
         return false;
     }
-}
+});
 
 // ============================================================
 //  ВЫБОР ТИПА СПУТНИКА
 // ============================================================
-function selectSatelliteType(type) {
+let selectionVersion = 0;
+async function selectSatelliteType(type) {
+    const version = ++selectionVersion;
     // Без каталога собирать не из чего: модули, лимиты и орбиты приходят с сервера
     if (!CATALOG || !modulesByType[type]) {
-        loadCatalog().then(ok => { if (ok) selectSatelliteType(type); });
-        return;
+        const ok = await loadCatalog();
+        if (!ok || version !== selectionVersion || !modulesByType[type]) return;
     }
     currentSatelliteType = type;
     modulesDB = modulesByType[type] || {};
     const typeScreen = document.getElementById('typeScreen');
     if (typeScreen) typeScreen.style.display = 'none';
-    const mainScreen = document.getElementById('mainScreen');
-    if (mainScreen) mainScreen.style.display = 'grid';
+    showAssembly(true);
 
     const build = () => {
+        if (version !== selectionVersion || currentSatelliteType !== type) return;
         // Сцена создаётся ОДИН раз за сессию; если контейнер ещё не получил размер — повторим позже
         if (!init3D()) {
             setTimeout(build, 100);
@@ -262,12 +283,27 @@ function init3D() {
     });
 
     is3DInitialized = true;
-    animate();
+    if (!document.hidden) animate();
     return true;
 }
 
+function showAssembly(visible) {
+    document.getElementById('mainScreen').style.display = visible ? 'grid' : 'none';
+    syncAssemblyFrame();
+}
+
+function syncAssemblyFrame() {
+    const visible = !document.hidden && document.getElementById('mainScreen').style.display !== 'none';
+    if (!visible && assemblyFrame !== null) {
+        cancelAnimationFrame(assemblyFrame);
+        assemblyFrame = null;
+    } else if (visible && is3DInitialized && assemblyFrame === null) {
+        assemblyFrame = requestAnimationFrame(animate);
+    }
+}
+
 function animate() {
-    requestAnimationFrame(animate);
+    assemblyFrame = requestAnimationFrame(animate);
     // Экран сборки скрыт (выбор орбиты, запуск) — не рисуем впустую
     if (renderer && !renderer.domElement.clientWidth) return;
     if (satelliteGroup && autoRotate) {
@@ -827,7 +863,7 @@ function showOrbitScreen() {
         alert('⚠️ Сначала установите модули!');
         return;
     }
-    document.getElementById('mainScreen').style.display = 'none';
+    showAssembly(false);
     document.getElementById('orbitScreen').style.display = 'flex';
     selectedOrbit = null;
     selectedSite = null;
@@ -839,7 +875,7 @@ function showOrbitScreen() {
 
 function backToAssembly() {
     document.getElementById('orbitScreen').style.display = 'none';
-    document.getElementById('mainScreen').style.display = 'grid';
+    showAssembly(true);
     setTimeout(resize3D, 100);
 }
 
@@ -882,20 +918,16 @@ function el(tag, cls, text) {
     return n;
 }
 
-async function loadLaunchers() {
+const loadLaunchers = sharedRequest(async () => {
     try {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), CALC_TIMEOUT_MS);
-        const r = await fetch(API_BASE + '/launchers', {signal: ctrl.signal}).finally(() => clearTimeout(timer));
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        const d = await r.json();
+        const d = await fetchCatalog('/launchers');
         if (!d || typeof d.enabled !== 'boolean') throw new Error('неверный формат');
         LAUNCH = d;
     } catch (e) {
         console.warn('Носители с сервера не загружены:', e.message);
     }
     return LAUNCH;
-}
+});
 
 // ракеты выбранного космодрома; без космодрома — все
 function siteName() {
@@ -1325,7 +1357,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function requestCalculation(payload) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), CALC_TIMEOUT_MS);
-    let res;
+    let res, data;
     try {
         res = await fetch(API_BASE + '/calculate', {
             method: 'POST',
@@ -1333,6 +1365,12 @@ async function requestCalculation(payload) {
             body: JSON.stringify(payload),
             signal: ctrl.signal
         });
+        try {
+            data = await res.json();
+        } catch (e) {
+            if (ctrl.signal.aborted) throw e;
+            // Сохраняем отдельное сообщение для ответа, который не удалось разобрать.
+        }
     } catch (e) {
         // сеть недоступна, сервер не запущен или не ответил за CALC_TIMEOUT_MS
         return {
@@ -1345,11 +1383,6 @@ async function requestCalculation(payload) {
         clearTimeout(timer);
     }
 
-    let data = null;
-    try {
-        data = await res.json();
-    } catch (_) { /* ответ не JSON (например, HTML-страница ошибки) */
-    }
     if (data && typeof data === 'object' && typeof data.success === 'boolean') return data;
 
     return {
@@ -1812,7 +1845,7 @@ function showResult(data) {
 function returnToAssemblyAfterFailure() {
     LaunchScene.stop();
     document.getElementById('launchScreen').style.display = 'none';
-    document.getElementById('mainScreen').style.display = 'grid';
+    showAssembly(true);
     selectedOrbit = null;
     setTimeout(resize3D, 100);
 }
@@ -1834,16 +1867,14 @@ function resetAll() {
     selectedSite = null;
     selectedLauncher = selectedDeployer = null;
     document.getElementById('carrierScreen').style.display = 'none';
-    // Сцену НЕ пересоздаём: renderer, обработчики и цикл animate() живут всю сессию.
-    // Раньше is3DInitialized сбрасывался, и каждый новый спутник добавлял ещё один
-    // renderer и ещё один цикл animate() — FPS падал, а WebGL-контекст мог быть сброшен.
+    // Сохраняем renderer и обработчики для следующей сборки.
     LaunchScene.stop();            // фоновая анимация не должна работать на других экранах
     clearSatellite();
     selectedOrbit = null;
     currentSatelliteType = null;
     updateTelemetry();
     document.getElementById('launchScreen').style.display = 'none';
-    document.getElementById('mainScreen').style.display = 'none';
+    showAssembly(false);
     document.getElementById('typeScreen').style.display = 'flex';
 }
 
@@ -1856,3 +1887,15 @@ window.addEventListener('load', async () => {
     await loadCatalog();
 });
 window.addEventListener('resize', resize3D);
+document.addEventListener('visibilitychange', () => {
+    syncAssemblyFrame();
+    if (document.hidden) {
+        stopCarrierScenes();
+        window.GlobeScene?.stop();
+    } else if (document.getElementById('globeScreen').style.display !== 'none') {
+        window.GlobeScene?.start();
+    } else if (document.getElementById('carrierScreen').style.display !== 'none') {
+        window.DeployerScene?.start();
+        window.RocketScene?.start();
+    }
+});

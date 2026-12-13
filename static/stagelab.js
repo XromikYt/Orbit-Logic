@@ -183,6 +183,8 @@
         parts.push(tableHead, ui.table, ui.detail);
 
         ui.check = h('div', 'sl-box sl-verify');
+        // Границы зависят от выбранного носителя, а не от положения ползунка.
+        ui.payloadLimit = renderVerification(k);
         ui.task = h('div', 'sl-box sl-task');
         parts.push(ui.check, ui.task);
 
@@ -289,7 +291,11 @@
             h('div', 'sl-subst', `Δv = ${f(p.isp, p.isp % 1 ? 1 : 0)} × 9,807 × ln(${f(p.m0, 2)} ÷ ${f(p.m1, 2)}) = ${f(p.dv, 0)} м/с`),
             mass, h('p', 'sl-hint', `Импульс: ${p.ispNote}.${kept}`));
 
-        // проверка модели: всегда с вращением Земли, это физика пуска на восток
+        renderTask(k, real, ui.payloadLimit);
+    }
+
+    // Проверка модели всегда учитывает вращение Земли при пуске на восток.
+    function renderVerification(k) {
         const atReal = simulate(k.v, k.real, true).total + k.rot, implied = atReal - k.orb;
         const heavy100 = maxPayload(k.v, k.orb + k.hi - k.rot, true), light = maxPayload(k.v, k.orb + k.lo - k.rot, true);
         const inside = implied >= k.lo && implied <= k.hi, near = implied > k.lo - 150 && implied < k.hi + 150;
@@ -303,7 +309,10 @@
                     : '⛔ Расходится с настоящей ракетой: расчёту не хватает точности.'),
             h('p', '', `Если считать потери от ${f(k.lo / 1000, 1)} до ${f(k.hi / 1000, 1)} км/с, расчёт даёт груз ${range}.`));
 
-        // задание
+        return light;
+    }
+
+    function renderTask(k, real, light) {
         const solved = light !== null && payload <= light && light - payload <= Number(ui.range.step) * 1.01;
         ui.task.classList.toggle('done', solved);
         ui.task.replaceChildren(

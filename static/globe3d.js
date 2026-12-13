@@ -33,12 +33,14 @@
     const shown = {right: 0, bottom: 0, top: 0};         // то же, но догоняет плавно
 
     let host = null, labelBox = null, renderer = null, scene = null, camera = null;
-    let view = null, spinGroup = null, orbitGroup = null, earthMesh = null, satDot = null;
-    let sites = {}, markers = {}, labels = {};
+    let view = null, spinGroup = null, orbitGroup = null, earthMesh = null;
+    let orbitPath = null, orbitGap = null;
+    let sites = {};
+    const markers = Object.create(null), labels = Object.create(null);
     let raf = 0, last = 0, time = 0;
     let spin = spinFor(75), viewYaw = 0, pitch = 40 * D2R, dist = ALL_DIST, zoom = 1;
     let goal = null;                       // куда плывёт камера: {spin, yaw, pitch, dist}
-    let focused = null, satAngle = 0, orbitRadius = 1.063;
+    let focused = null, satAngle = 0;
     let down = null, dragging = false, lastDrag = -1e9, hovering = false;
     const ray = new THREE.Raycaster(), pointer = new THREE.Vector2(), tmp = new THREE.Vector3();
 
@@ -87,21 +89,42 @@
     }
 
     // ---------- орбита ----------
-    function clearOrbit() {
-        [...orbitGroup.children].forEach(c => {
-            orbitGroup.remove(c);
-            c.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
-        });
-        satDot = null;
+    function createOrbit(radius) {
+        const node = new THREE.Group(), tilt = new THREE.Group();
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.0035, 8, 220),
+            new THREE.MeshBasicMaterial({color: 0x7fe9ff, transparent: true, opacity: 0.95}));
+        ring.rotation.x = Math.PI / 2;
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.016, 14, 12), new THREE.MeshBasicMaterial({color: 0xffffff}));
+        tilt.add(ring, dot);
+        node.add(tilt);
+        orbitGroup.add(node);
+        return {radius, node, tilt, ring, dot};
+    }
+
+    function clearGap() {
+        if (!orbitGap) return;
+        orbitGroup.remove(orbitGap.holder);
+        // Все точки используют одну геометрию и один материал.
+        orbitGap.shape.dispose();
+        orbitGap.paint.dispose();
+        orbitGap = null;
     }
 
     // inclination — наклонение, градусы; radius — радиус кольца в радиусах Земли; site — {lat, lon}, над которым провести плоскость
     function setOrbit(o) {
         if (!orbitGroup) return;
-        clearOrbit();
+        if (orbitPath && (!o || orbitPath.radius !== o.radius)) {
+            orbitGroup.remove(orbitPath.node);
+            for (const mesh of [orbitPath.ring, orbitPath.dot]) {
+                mesh.geometry.dispose();
+                mesh.material.dispose();
+            }
+            orbitPath = null;
+            clearGap();
+        }
         if (!o) return;
         const inc = o.inclination, r = o.radius;
-        orbitRadius = r;
+        if (!orbitPath) orbitPath = createOrbit(r);
         if (!focused && goal) goal.dist = ALL_DIST + (r - 1.063) * 1.6;             // для высоких орбит чуть дальше, чтобы кольцо поместилось
         const baseSpin = o.site ? spinFor(o.site.lon) : spin;
         let node = -30;                                                            // долгота восходящего узла в земных координатах
@@ -110,56 +133,71 @@
             node = Math.abs(k) <= 1 ? o.site.lon - Math.asin(k) / D2R              // плоскость проходит над космодромом
                 : o.site.lon - (inc <= 90 ? 90 : -90);                             // не достаёт: верхняя точка на его меридиане
         }
-        const nodeGroup = new THREE.Group();
-        nodeGroup.rotation.y = baseSpin + node * D2R;
-        const tilt = new THREE.Group();
-        tilt.rotation.x = inc * D2R;
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0035, 8, 220),
-            new THREE.MeshBasicMaterial({color: 0x7fe9ff, transparent: true, opacity: 0.95}));
-        ring.rotation.x = Math.PI / 2;
-        satDot = new THREE.Mesh(new THREE.SphereGeometry(0.016, 14, 12), new THREE.MeshBasicMaterial({color: 0xffffff}));
-        tilt.add(ring, satDot);
-        nodeGroup.add(tilt);
-        orbitGroup.add(nodeGroup);
+        orbitPath.node.rotation.y = baseSpin + node * D2R;
+        orbitPath.tilt.rotation.x = inc * D2R;
 
         // орбита не дотягивается до широты космодрома: показываем зазор по меридиану цепочкой мелких точек
         if (o.site && Math.abs(o.site.lat) > Math.min(inc, 180 - inc) + 0.6) {
             const top = Math.min(inc, 180 - inc), span = o.site.lat - top;
             const count = Math.max(2, Math.round(Math.abs(span) * D2R / 0.018));
-            const holder = new THREE.Group();
-            holder.rotation.y = baseSpin;
-            const shape = new THREE.SphereGeometry(0.0028, 10, 8);
-            const paint = new THREE.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.85});
-            for (let i = 1; i < count; i++) {                                       // концы заняты кольцом и меткой
-                const dot = new THREE.Mesh(shape, paint);
-                dot.position.copy(llToVec(top + span * i / count, o.site.lon, r));
-                holder.add(dot);
+            if (!orbitGap) {
+                orbitGap = {
+                    holder: new THREE.Group(),
+                    shape: new THREE.SphereGeometry(0.0028, 10, 8),
+                    paint: new THREE.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.85})
+                };
+                orbitGroup.add(orbitGap.holder);
             }
-            orbitGroup.add(holder);
-        }
+            const {holder, shape, paint} = orbitGap;
+            holder.rotation.y = baseSpin;
+            while (holder.children.length > count - 1) holder.remove(holder.children[holder.children.length - 1]);
+            for (let i = 1; i < count; i++) {                                       // концы заняты кольцом и меткой
+                if (holder.children.length < i) holder.add(new THREE.Mesh(shape, paint));
+                holder.children[i - 1].position.copy(llToVec(top + span * i / count, o.site.lon, r));
+            }
+        } else clearGap();
     }
 
     // ---------- данные ----------
     function setData(cosmodromes) {
         if (!spinGroup) return;
-        Object.values(markers).forEach(m => spinGroup.remove(m));
-        labelBox.replaceChildren();
         sites = cosmodromes || {};
-        markers = {};
-        labels = {};
-        Object.entries(sites).forEach(([id, c]) => {
-            const m = makeMarker();
-            m.position.copy(llToVec(c.lat, c.lon, 1.006));
-            m.lookAt(llToVec(c.lat, c.lon, 2));
-            spinGroup.add(m);
-            markers[id] = m;
-            const b = document.createElement('button');
-            b.type = 'button';
-            b.className = 'gl-label';
-            b.textContent = c.name;
-            b.onclick = () => api.onPick && api.onPick(id);
-            labelBox.appendChild(b);
-            labels[id] = b;
+
+        // У каждой метки свои геометрии и материалы. Удаление из сцены их не освобождает.
+        Object.entries(markers).forEach(([id, m]) => {
+            if (Object.prototype.hasOwnProperty.call(sites, id)) return;
+            spinGroup.remove(m);
+            m.children.forEach(mesh => {
+                mesh.geometry.dispose();
+                mesh.material.dispose();
+            });
+            labels[id].remove();
+            delete labels[id];
+            delete markers[id];
+        });
+
+        Object.entries(sites).forEach(([id, c], i) => {
+            if (!markers[id]) {
+                markers[id] = makeMarker();
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'gl-label';
+                b.onclick = () => api.onPick && api.onPick(id);
+                labels[id] = b;
+            }
+            const m = markers[id], b = labels[id];
+            if (m.userData.lat !== c.lat || m.userData.lon !== c.lon) {
+                // Задаём направление в координатах Земли, без поворота родительской группы.
+                spinGroup.remove(m);
+                m.position.copy(llToVec(c.lat, c.lon, 1.006));
+                m.lookAt(llToVec(c.lat, c.lon, 2));
+                spinGroup.add(m);
+                m.userData.lat = c.lat;
+                m.userData.lon = c.lon;
+            }
+            if (b.textContent !== c.name) b.textContent = c.name;
+            const current = labelBox.children[i];
+            if (current !== b) labelBox.insertBefore(b, current || null);
         });
     }
 
@@ -235,9 +273,10 @@
             halo.scale.setScalar(0.8 + pulse * (id === focused ? 1.4 : 0.8));
             halo.material.opacity = 1 - pulse;
         });
-        if (satDot) {
+        if (orbitPath) {
             satAngle += dt * 0.55;
-            satDot.position.set(Math.cos(satAngle) * orbitRadius, 0, -Math.sin(satAngle) * orbitRadius);
+            const {dot, radius} = orbitPath;
+            dot.position.set(Math.cos(satAngle) * radius, 0, -Math.sin(satAngle) * radius);
         }
         Object.keys(shown).forEach(key => { shown[key] += (inset[key] - shown[key]) * k; });
         const w = host.clientWidth || 1, h = host.clientHeight || 1;

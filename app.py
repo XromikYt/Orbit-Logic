@@ -740,6 +740,12 @@ def health():
                     "launchers": len(launchers_db), "deployers": len(deployers_db)})
 
 
+@app.route('/modules/count')
+def get_module_count():
+    """Число позиций на главной странице без передачи всего каталога."""
+    return jsonify({"count": sum(len(items) for items in modules_db.values())})
+
+
 @app.route('/modules')
 @app.route('/api/catalog')   # прежний адрес оставлен для совместимости
 def get_modules():

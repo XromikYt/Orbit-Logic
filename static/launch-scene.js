@@ -317,6 +317,12 @@ const LaunchScene = (() => {
         raf = requestAnimationFrame(frame);
     }
 
+    // При возврате продолжаем тот же запуск с исходным временем старта и результатом.
+    function syncFrame() {
+        if (raf) cancelAnimationFrame(raf);
+        raf = running && !document.hidden ? requestAnimationFrame(frame) : 0;
+    }
+
     // ---------- API ----------
     function start({orbit, type}) {
         canvas = document.getElementById('launchScene');
@@ -334,7 +340,8 @@ const LaunchScene = (() => {
             return;
         }
         running = true;
-        raf = requestAnimationFrame(frame);
+        document.addEventListener('visibilitychange', syncFrame);
+        syncFrame();
     }
 
     // result: {success, unavailable}
@@ -354,6 +361,8 @@ const LaunchScene = (() => {
     function stop() {
         running = false;
         cancelAnimationFrame(raf);
+        raf = 0;
+        document.removeEventListener('visibilitychange', syncFrame);
         window.removeEventListener('resize', resize);
     }
 
