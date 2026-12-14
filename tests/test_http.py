@@ -16,6 +16,7 @@ GZIP = {'Accept-Encoding': 'gzip, deflate, br'}
 
 @pytest.mark.parametrize('url', [
     '/', '/index.html', '/style.css', '/app.js', '/globe3d.js',
+    '/?theme=dark', '/landing/screen.css', '/landing/screen.js', '/landing/station.js',
     '/modules', '/api/catalog', '/launchers',
 ])
 def test_gzip_and_revalidation(client, url):
@@ -75,3 +76,38 @@ def test_private_and_error_responses(client):
                      client.post('/calculate', json={}, headers=GZIP)):
         assert response.content_encoding is None
         assert 'ETag' not in response.headers
+
+
+@pytest.mark.parametrize('url', ['/', '/start.html'])
+def test_landing_routes(client, url):
+    with client.get(url) as light, client.get(url + '?theme=dark') as dark:
+        assert light.status_code == dark.status_code == 200
+        assert b'landing/screen.js' in light.data
+        assert light.data.count(b'href="index.html"') == 3
+        assert b'href="landing/media/Orbit-Logic-3D.html"' in light.data
+        assert b'id="calculator"' in dark.data
+        assert b'landing/screen.js' not in dark.data
+        assert light.headers['ETag'] != dark.headers['ETag']
+    with client.get('/index.html') as builder:
+        assert b'id="satellite3d"' in builder.data
+
+
+@pytest.mark.parametrize('filename', [
+    'Orbit-Logic-21s.mp4', 'Orbit-Logic-21s-720p.mp4', 'Klassika.mp4', 'Klassika-small.mp4',
+])
+def test_landing_video_seek(client, filename):
+    url = '/landing/media/' + filename
+    with client.get(url, headers={**GZIP, 'Range': 'bytes=0-31'}) as part:
+        assert part.status_code == 206 and part.mimetype == 'video/mp4'
+        assert part.content_encoding is None
+        assert len(part.data) == 32 and part.data[4:8] == b'ftyp'
+        assert part.headers['Content-Range'].startswith('bytes 0-31/')
+
+
+@pytest.mark.parametrize('filename, mime', [
+    ('golos-lat.woff2', 'font/woff2'), ('golos-cy.woff2', 'font/woff2'),
+    ('klassika-plan.webp', 'image/webp'), ('Orbit-Logic-3D.html', 'text/html'),
+])
+def test_landing_content_types(client, filename, mime):
+    with client.head('/landing/media/' + filename) as response:
+        assert response.status_code == 200 and response.mimetype == mime

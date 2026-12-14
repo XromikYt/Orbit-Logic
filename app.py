@@ -1,6 +1,7 @@
 import gzip
 import json
 import math
+import mimetypes
 import os
 import zlib
 from collections import Counter
@@ -11,6 +12,10 @@ from flask import Flask, jsonify, request
 # Страницы сайта (HTML, CSS, JS, картинки) лежат в папке static/ и отдаются этим же
 # сервером: https://адрес/ — лендинг, https://адрес/index.html — конструктор.
 # Код сервера и данные (app.py, modules.json) в static/ не кладём — их не должно быть видно снаружи.
+# В некоторых установках Windows эти типы отсутствуют в системном реестре.
+mimetypes.add_type("font/woff2", ".woff2")
+mimetypes.add_type("image/webp", ".webp")
+mimetypes.add_type("video/mp4", ".mp4")
 app = Flask(__name__, static_folder="static", static_url_path="")
 # Порядок модулей в каталоге важен для интерфейса (склад показывается в том же порядке, что в modules.json)
 try:
@@ -774,9 +779,11 @@ def cache_site_resources(response):
     return response
 
 
+@app.route('/start.html')
 @app.route('/')
 def home():
-    return app.send_static_file('start.html')
+    page = 'start-classic.html' if request.args.get('theme') == 'dark' else 'start.html'
+    return app.send_static_file(page)
 
 
 @app.route('/health')
@@ -1081,7 +1088,8 @@ def calculate():
 
 
 # Без этих файлов сайт откроется «голым» — предупреждаем сразу при старте
-for _page in ("start.html", "start.css", "index.html", "style.css", "app.js"):
+for _page in ("start.html", "landing/screen.css", "landing/screen.js", "landing/station.js",
+              "start-classic.html", "start.css", "index.html", "style.css", "app.js"):
     if not os.path.exists(os.path.join(BASE_DIR, "static", _page)):
         print(f"⚠️ Нет файла static/{_page} — эта часть сайта не загрузится.")
 

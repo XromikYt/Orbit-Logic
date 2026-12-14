@@ -1,327 +1,326 @@
-<!DOCTYPE html>
-<html lang="ru">
+<!doctype html>
+<html lang="ru" data-theme="light">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Orbit Logic — Конструктор Спутников</title>
-    <meta name="description" content="Интерактивный 3D-конструктор спутников: выбери орбиту, собери аппарат из модулей и проверь, долетит ли он. Учебный проект для школьников.">
-    <meta property="og:type" content="website">
-    <meta property="og:title" content="Orbit Logic — Конструктор Спутников">
-    <meta property="og:description" content="Собери свой спутник: орбиты, модули, энергобаланс и запуск в 3D.">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230A0B10'/%3E%3Ccircle cx='32' cy='32' r='15' fill='none' stroke='%23fff' stroke-width='3'/%3E%3Ccircle cx='47' cy='32' r='6' fill='%23EF3443'/%3E%3C/svg%3E">
-    <!-- Тема: по умолчанию светлая (start-light.css). Старый неон пока доступен адресом ?theme=dark -->
-    <script>
-        (function () {
-            var dark = new URLSearchParams(location.search).get('theme') === 'dark';
-            document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-            if (dark) {
-                document.write('<link rel="stylesheet" href="start.css">');
-            } else {
-                document.write('<link rel="preconnect" href="https://fonts.googleapis.com">'
-                    + '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
-                    + '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800&display=swap">'
-                    + '<link rel="stylesheet" href="start-light.css">'
-                    + '<link rel="preload" as="image" href="img/earth/earth_4096.jpg" media="(min-width: 901px)">');
-            }
-        })();
-    </script>
-    <noscript><link rel="stylesheet" href="start-light.css"></noscript>
-    <style>html:not([data-theme="light"]) .light-only { display: none !important; }</style>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <!-- Модель SGP4 для расчёта орбиты МКС по TLE (используется в iss-pass.js) -->
-    <script src="https://unpkg.com/satellite.js@5.0.0/dist/satellite.min.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>Orbit Logic — 3D-конструктор спутников</title>
+  <meta name="description" content="Интерактивный 3D-конструктор спутников: выбери орбиту, собери аппарат из модулей и проверь, долетит ли он. Учебный проект для школьников.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Orbit Logic — Конструктор Спутников">
+  <meta property="og:description" content="Собери свой спутник: орбиты, модули, энергобаланс и запуск в 3D.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='25' stroke='%23131922' stroke-width='11' fill='white'/%3E%3Ccircle cx='53' cy='16' r='10' fill='%23ef3443'/%3E%3C/svg%3E">
+  <template id="station-assets">
+    <link rel="stylesheet" href="landing/lib/leaflet.css">
+    <script src="landing/lib/leaflet.js"></script>
+    <script src="landing/lib/satellite.min.js"></script>
+    <script src="landing/station.js"></script>
+  </template>
+  <link rel="stylesheet" href="landing/screen.css">
+  <script defer src="landing/screen.js"></script>
+  <noscript><style>#sputnik1 .zoom img{content:url("landing/media/sputnik1.jpg")}.draft img{content:url("landing/media/klassika-plan.webp")}</style></noscript>
 </head>
-<body>
-<!-- Космический фон -->
-<div class="space-bg neon-only">
-    <div class="stars stars-1"></div>
-    <div class="stars stars-2"></div>
-    <div class="stars stars-3"></div>
-
-    <div class="nebula nebula-1"></div>
-    <div class="nebula nebula-2"></div>
-    <div class="shooting-star"></div>
-    <div class="shooting-star shooting-star-2"></div>
-</div>
-
-<!-- Навигация -->
-<nav class="top-nav" id="navbar">
-    <div class="nav-logo">
-        <span class="logo-icon emo">🛰️</span>
-        <span class="logo-text">ORBIT LOGIC</span>
+<body id="home">
+  <svg width="0" height="0" aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="right" viewBox="0 0 24 24"><path d="M2.5 12h18M14 5l7 7-7 7"/></symbol>
+    <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 2v19M5 14l7 7 7-7"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+  </svg>
+  <a class="skip" href="#intro">Перейти к содержанию</a>
+  <header class="mast">
+    <div class="wrap mast-inner">
+      <a class="brand" href="#home" aria-label="Orbit Logic, в начало">ORBIT LOGIC<span></span></a>
+      <nav id="links" aria-label="Основное меню">
+        <a href="#about">О проекте</a>
+        <a id="satellites" href="#catalog">Спутники</a>
+        <a id="live-link" href="#live">МКС онлайн</a>
+      </nav>
+      <a class="action enter" target="_blank" rel="noopener" href="index.html">В конструктор<svg aria-hidden="true"><use href="#out"/></svg></a>
+      <button id="burger" aria-controls="links" aria-label="Открыть меню" aria-expanded="false"><span></span><span></span></button>
     </div>
-    <div class="nav-links" id="navLinks">
-        <a href="#about" class="nav-link">О проекте</a>
-        <a href="#live" class="nav-link">Реальный космос</a>
-        <a href="#features" class="nav-link">Возможности</a>
-        <a href="#education" class="nav-link">Образование</a>
-        <a href="index.html" class="nav-cta"><span class="emo">🚀</span> Начать миссию</a>
-    </div>
-    <button class="burger" id="burger" type="button" aria-label="Меню" aria-expanded="false" aria-controls="navLinks">
-        <span></span>
-        <span></span>
-        <span></span>
-    </button>
-</nav>
-
-<!-- HERO -->
-<section class="hero" id="about">
-    <div class="hero-content">
-        <div class="hero-badge"><span class="emo">🎓</span> Проект для Всероссийского конкурса 2026</div>
-        <h1 class="hero-title">
-            Собери свой<br>
-            <span class="gradient-text hero-big">спутник в космосе</span>
-        </h1>
-        <p class="hero-subtitle">
-            Интерактивный 3D-конструктор для изучения космических технологий,
-            орбитальной механики и спутниковых систем
-        </p>
-        <div class="hero-buttons">
-            <a href="index.html" class="btn-primary"><span class="emo">🚀</span> Начать миссию</a>
-            <a href="#live" class="btn-secondary"><span class="emo">📡</span> Смотреть спутники</a>
+  </header>
+  <main>
+    <section class="hero" id="intro" aria-labelledby="name">
+      <div class="film" aria-hidden="true">
+        <img id="poster" src="landing/media/cover.jpg" fetchpriority="high" alt="">
+        <video id="video" muted playsinline loop preload="none" disablepictureinpicture tabindex="-1"
+          data-full="landing/media/Orbit-Logic-21s.mp4" data-small="landing/media/Orbit-Logic-21s-720p.mp4"></video>
+      </div>
+      <div class="wrap stage">
+        <div class="copy">
+          <h1 id="name">ORBIT LOGIC</h1>
+          <p>Собери спутник в 3D, проверь его <br>характеристики и выведи на орбиту.</p>
+          <a class="action start" target="_blank" rel="noopener" href="index.html">Начать миссию<svg aria-hidden="true"><use href="#right"/></svg></a>
         </div>
-        <div class="orbits-preview">
-            <div class="orbit-card">
-                <div class="orbit-icon emo">🌍</div>
-                <div class="orbit-name">LEO</div>
-                <div class="orbit-height">400 км</div>
+        <div class="base">
+          <a class="explore" href="#about"><svg aria-hidden="true"><use href="#down"/></svg><span>Исследовать проект</span></a>
+          <div class="transport" role="group" aria-label="Управление видеофоном">
+            <div class="chapters">
+              <span class="caption" id="caption">Луна над Атлантикой</span>
+              <div id="seeks" role="group" aria-label="Выбрать кадр">
+                <button aria-label="Горизонт Земли" title="Горизонт Земли" data-time="0.35"></button>
+                <button aria-label="Луна над Атлантикой" title="Луна над Атлантикой" data-time="5.65" aria-current="true"></button>
+                <button aria-label="Закат над Землёй" title="Закат над Землёй" data-time="10.65"></button>
+                <button aria-label="Москва и северное сияние" title="Москва и северное сияние" data-time="16.62"></button>
+              </div>
             </div>
-            <div class="orbit-card">
-                <div class="orbit-icon emo">🛰️</div>
-                <div class="orbit-name">MEO</div>
-                <div class="orbit-height">20 000 км</div>
+            <button type="button" class="round" id="toggle" aria-label="Воспроизвести видео" title="Воспроизвести видео">
+              <svg class="play" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 4.5v15L20 12z"/></svg>
+              <svg class="pause" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="hint" id="about" aria-labelledby="about-title">
+      <div class="wrap next">
+        <div class="about-copy">
+          <h2 id="about-title">От идеи до спутника</h2>
+          <p>«Классика» — учебный спутник для съёмки Земли с высоты 400 км. Добавь камеру в конструкторе и посмотри, как изменятся масса и расход энергии.</p>
+          <a class="text-link" id="assembly" href="landing/media/Orbit-Logic-3D.html" target="_blank" rel="noopener">Открыть модель в 3D<svg aria-hidden="true"><use href="#out"/></svg></a>
+        </div>
+        <div class="drawing">
+          <div class="frame">
+            <div class="orbit" aria-hidden="true"></div>
+            <video id="build" playsinline muted preload="none" disablepictureinpicture
+              aria-label="Сборка спутника «Классика» из десяти модулей" poster="landing/media/Klassika.jpg"
+              data-full="landing/media/Klassika.mp4" data-small="landing/media/Klassika-small.mp4"></video>
+          </div>
+          <div class="build-tools" role="group" aria-label="Просмотр сборки спутника">
+            <button type="button" class="control" id="buildToggle" aria-label="Смотреть сборку" title="Смотреть сборку" aria-controls="build">
+              <svg class="start-symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8Z"/></svg>
+              <svg class="pause-symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>
+              <svg class="repeat-symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8.3 8.3 0 1 1 1 7M4 4v6h6"/></svg>
+            </button>
+            <span id="buildLabel">Сборка спутника</span>
+            <input id="buildProgress" aria-label="Перемотка сборки" type="range" min="0" max="13.4" step="0.01" value="0">
+            <output id="buildClock" aria-live="off">0:00 / 0:13</output>
+            <span id="buildDetail">Корпус защищает приборы.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="wrap gallery" id="catalog" tabindex="-1" aria-labelledby="cat-title" aria-roledescription="карусель">
+      <div class="cat-head">
+        <h2 id="cat-title">Реальные спутники</h2>
+        <div class="pager" role="group" aria-label="Управление каруселью">
+          <div class="count" aria-hidden="true"><b id="num">01</b> / 04</div>
+          <button id="rotate" type="button" aria-label="Включить автопереключение" aria-controls="slides">
+            <svg class="timer" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22.5" pathLength="100"/></svg>
+            <svg class="auto-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path class="auto-start" d="M7 4.5v15L20 12z"/>
+              <path class="auto-stop" d="M6 4h4v16H6zm8 0h4v16h-4z"/>
+            </svg>
+          </button>
+          <button id="prev" aria-label="Предыдущий спутник"><svg aria-hidden="true"><use href="#right"/></svg></button>
+          <button id="next" aria-label="Следующий спутник"><svg aria-hidden="true"><use href="#right"/></svg></button>
+        </div>
+      </div>
+      <p class="prototype-note">Возьми за образец один из спутников и собери свой прототип в 3D-конструкторе.</p>
+      <div class="years" role="group" aria-label="Год запуска">
+          <button aria-pressed="true" aria-controls="sputnik1" aria-label="1957, Спутник-1">1957<span>Спутник-1</span></button>
+          <button aria-pressed="false" aria-controls="glonass_m" aria-label="2003, ГЛОНАСС-М">2003<span>ГЛОНАСС-М</span></button>
+          <button aria-pressed="false" aria-controls="elektro_l1" aria-label="2011, Электро-Л № 1">2011<span>Электро-Л № 1</span></button>
+          <button aria-pressed="false" aria-controls="ionosfera_m" aria-label="2024, Ионосфера-М">2024<span>Ионосфера-М</span></button>
+      </div>
+      <div class="showcase" id="slides">
+          <article id="sputnik1" aria-labelledby="sputnik1-name">
+            <figure>
+              <button class="zoom" aria-label="Увеличить фото — Спутник-1" aria-controls="photo" aria-haspopup="dialog">
+                <img decoding="async" data-src="landing/media/sputnik1.jpg" alt="Шарообразный корпус «Спутника-1» и четыре антенны на чёрном фоне">
+                <span><svg aria-hidden="true"><use href="#expand"/></svg></span>
+              </button>
+              <figcaption>Макет «Спутника-1» · <a target="_blank" rel="noopener noreferrer" href="https://commons.wikimedia.org/wiki/File:Sputnik_asm.jpg">Архив NSSDC, NASA</a></figcaption>
+            </figure>
+            <div class="history">
+              <div class="purpose">Начало космической эры</div>
+              <h3 id="sputnik1-name">Спутник-1</h3>
+              <p>Четыре антенны на шаре диаметром 58 см передавали с орбиты короткие сигналы. Знаменитое «бип-бип» слышали радиолюбители по всему миру.</p>
+              <dl>
+                <div><dt>Запуск</dt><dd>4 октября 1957</dd></div>
+                <div><dt>Масса</dt><dd>83,6 кг</dd></div>
+                <div><dt>Орбита</dt><dd>Низкая околоземная</dd></div>
+              </dl>
+              <div class="refs"><a target="_blank" rel="noopener noreferrer" href="https://spec.tass.ru/sputnik/sputnik_one">ТАСС<svg aria-hidden="true"><use href="#out"/></svg></a></div>
             </div>
-            <div class="orbit-card">
-                <div class="orbit-icon emo">📡</div>
-                <div class="orbit-name">GEO</div>
-                <div class="orbit-height">35 786 км</div>
+          </article>
+          <article id="glonass_m" aria-labelledby="glonass_m-name" inert>
+            <figure>
+              <button class="zoom" aria-label="Увеличить фото — ГЛОНАСС-М" aria-controls="photo" aria-haspopup="dialog">
+                <img decoding="async" data-src="landing/media/glonass_m.jpg" alt="Золотистый корпус «ГЛОНАСС-М» и раскрытые солнечные панели">
+                <span><svg aria-hidden="true"><use href="#expand"/></svg></span>
+              </button>
+              <figcaption>Макет «ГЛОНАСС-М» · <a target="_blank" rel="noopener noreferrer" href="https://commons.wikimedia.org/wiki/File%3AGlonass-M_spacecraft_-_ParkPatriot2015part13-491.jpg">Vitaly V. Kuzmin</a> · <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></figcaption>
+            </figure>
+            <div class="history">
+              <div class="purpose">Навигация</div>
+              <h3 id="glonass_m-name">ГЛОНАСС-М</h3>
+              <p>Спутник передаёт точное время и данные о своей орбите. По сигналам нескольких спутников навигатор вычисляет твои координаты.</p>
+              <dl>
+                <div><dt>Первый запуск серии</dt><dd>10 декабря 2003</dd></div>
+                <div><dt>Масса</dt><dd>1 415 кг</dd></div>
+                <div><dt>Орбита</dt><dd>Средняя околоземная</dd></div>
+              </dl>
+              <div class="refs"><a target="_blank" rel="noopener noreferrer" href="https://www.parkpatriot.ru/o-parke/tekhnika-parka/kosmicheskiy-apparat-glonass-m/">Парк «Патриот»<svg aria-hidden="true"><use href="#out"/></svg></a></div>
             </div>
+          </article>
+          <article id="elektro_l1" aria-labelledby="elektro_l1-name" inert>
+            <figure>
+              <button class="zoom" aria-label="Увеличить фото — Электро-Л № 1" aria-controls="photo" aria-haspopup="dialog">
+                <img decoding="async" data-src="landing/media/elektro_l1.jpg" alt="Макет «Электро-Л» с двумя круглыми антеннами и солнечной батареей">
+                <span><svg aria-hidden="true"><use href="#expand"/></svg></span>
+              </button>
+              <figcaption>Макет «Электро-Л» · <a target="_blank" rel="noopener noreferrer" href="https://commons.wikimedia.org/wiki/File:Electro-L_Cebit_2011.jpg">MKonair</a> · <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a></figcaption>
+            </figure>
+            <div class="history">
+              <div class="purpose">Метеорология</div>
+              <h3 id="elektro_l1-name">Электро-Л № 1</h3>
+              <p>Каждые полчаса «Электро-Л» снимал Землю из одной точки над экватором. По серии снимков синоптики следили за движением циклонов.</p>
+              <dl>
+                <div><dt>Запуск</dt><dd>20 января 2011</dd></div>
+                <div><dt>Масса</dt><dd>1 890 кг</dd></div>
+                <div><dt>Орбита</dt><dd>Геостационарная</dd></div>
+              </dl>
+              <div class="refs"><a target="_blank" rel="noopener noreferrer" href="https://www.laspace.ru/ru/activities/archive_launch/elektro-l-1/">НПО Лавочкина<svg aria-hidden="true"><use href="#out"/></svg></a></div>
+            </div>
+          </article>
+          <article id="ionosfera_m" aria-labelledby="ionosfera_m-name" inert>
+            <figure>
+              <button class="zoom" aria-label="Увеличить фото — Ионосфера-М" aria-controls="photo" aria-haspopup="dialog">
+                <img decoding="async" data-src="landing/media/ionosfera_m.jpg" alt="Макет «Ионосферы-М» с раскрытой солнечной панелью в зале ИКИ РАН">
+                <span><svg aria-hidden="true"><use href="#expand"/></svg></span>
+              </button>
+              <figcaption>Макет «Ионосферы-М» · <a target="_blank" rel="noopener noreferrer" href="https://commons.wikimedia.org/wiki/File%3A%D0%9C%D0%B0%D0%BA%D0%B5%D1%82_%D0%BA%D0%BE%D1%81%D0%BC%D0%B8%D1%87%D0%B5%D1%81%D0%BA%D0%BE%D0%B3%D0%BE_%D0%B0%D0%BF%D0%BF%D0%B0%D1%80%D0%B0%D1%82%D0%B0_%C2%AB%D0%98%D0%BE%D0%BD%D0%BE%D1%81%D1%84%D0%B5%D1%80%D0%B0-%D0%9C%C2%BB_%D0%BF%D0%B5%D1%80%D1%81%D0%BF%D0%B5%D0%BA%D1%82%D0%B8%D0%B2%D0%BD%D0%BE%D0%B3%D0%BE_%D0%BF%D1%80%D0%BE%D0%B5%D0%BA%D1%82%D0%B0_%C2%AB%D0%98%D0%BE%D0%BD%D0%BE%D0%B7%D0%BE%D0%BD%D0%B4%C2%BB%2C_%D0%98%D0%9A%D0%98_%D0%A0%D0%90%D0%9D.jpg">TanyaIKIRAS</a> · <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></figcaption>
+            </figure>
+            <div class="history">
+              <div class="purpose">Космическая погода</div>
+              <h3 id="ionosfera_m-name">Ионосфера-М</h3>
+              <p>Солнечные вспышки могут нарушить радиосвязь на Земле. Спутник помогает учёным проследить, как в это время меняется ионосфера.</p>
+              <dl>
+                <div><dt>Первый запуск серии</dt><dd>5 ноября 2024</dd></div>
+                <div><dt>Масса</dt><dd>≈ 400 кг</dd></div>
+                <div><dt>Орбита</dt><dd>Солнечно-синхронная</dd></div>
+              </dl>
+              <div class="refs"><a target="_blank" rel="noopener noreferrer" href="https://iki.cosmos.ru/research/missions/ionozond">ИКИ РАН<svg aria-hidden="true"><use href="#out"/></svg></a> <a target="_blank" rel="noopener noreferrer" href="https://rcpod.ru/about/kosmicheskie-apparaty/detail.php?ID=1733">РЦПОД<svg aria-hidden="true"><use href="#out"/></svg></a></div>
+            </div>
+          </article>
+      </div>
+      <div class="sr-only" aria-live="polite" aria-atomic="true" id="announcement"></div>
+    </section>
+    <section class="live" id="live" tabindex="-1" aria-labelledby="iss-title">
+      <div class="wrap">
+        <div class="flight-head">
+          <h2 id="iss-title">МКС онлайн</h2>
+          <div class="clock-line"><span id="orbit-state">Расчёт положения</span> <time id="orbit-now"></time></div>
         </div>
-    </div>
-    <div class="earth-container">
-        <div class="earth"></div>
-        <div class="orbit orbit-1">
-            <div class="satellite"><span class="emo">🛰️</span></div>
-        </div>
-        <div class="orbit orbit-2">
-            <div class="satellite"><span class="emo">🛰️</span></div>
-        </div>
-        <div class="orbit orbit-3">
-            <div class="satellite"><span class="emo">🛰️</span></div>
-        </div>
-        <p class="earth-credit light-only">Снимок Земли: NASA, Blue Marble</p>
-    </div>
-</section>
-
-<!-- РЕАЛЬНЫЙ КОСМОС -->
-<section class="live-section" id="live">
-    <div class="container">
-        <h2 class="section-title reveal"><span class="emo">📡</span> Реальный космос</h2>
-        <p class="section-subtitle reveal">Положение МКС обновляется в реальном времени, статистика спутников — снимок каталога</p>
-
-        <div class="live-grid">
-            <div class="live-card reveal">
-                <div class="live-header">
-                    <h3><span class="emo">🛰️</span> МКС (ISS)</h3>
-                    <span class="live-badge" id="iss-live-badge">LIVE ●</span>
+        <div class="flight">
+          <div class="atlas">
+            <div class="map-frame">
+              <div id="iss-map" role="region" aria-describedby="map-credit" aria-label="Карта полёта Международной космической станции"></div>
+              <button id="locate" aria-label="Показать МКС в центре карты" title="Показать МКС в центре карты" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="1"/></svg>
+              </button>
+            </div>
+            <div class="map-caption">
+              <div class="map-key">
+                <span>Прошедшие 30 мин</span><span>Следующие 30 мин</span>
+              </div>
+              <div id="map-credit"></div>
+            </div>
+          </div>
+          <div class="flight-panel">
+            <dl class="readouts">
+              <div><dt>Высота</dt><dd><b id="iss-altitude">—</b> <small>км</small></dd></div>
+              <div><dt>Скорость</dt><dd><b id="iss-velocity">—</b> <small>км/ч</small></dd></div>
+              <div><dt>Широта</dt><dd><b id="iss-lat">—</b> <small id="lat-side"></small></dd></div>
+              <div><dt>Долгота</dt><dd><b id="iss-lon">—</b> <small id="lon-side"></small></dd></div>
+            </dl>
+            <div class="pass">
+              <div class="pass-head">
+                <label for="city">Ближайший пролёт</label>
+                <div class="city-picker">
+                  <select id="city" aria-label="Город наблюдения">
+                    <option value="msk">Москва</option>
+                    <option value="spb">Санкт-Петербург</option>
+                    <option value="kzn">Казань</option>
+                    <option value="ekb">Екатеринбург</option>
+                    <option value="nsk">Новосибирск</option>
+                    <option value="vvo">Владивосток</option>
+                    <option value="gdx">Магадан</option>
+                  </select>
+                  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7 5 5 5-5"/></svg>
                 </div>
-                <div class="live-data">
-                    <div class="data-row">
-                        <span class="data-label"><span class="emo">📍</span> Координаты:</span>
-                        <span class="data-value" id="iss-coords">Загрузка...</span>
-                    </div>
-                    <div class="data-row">
-                        <span class="data-label"><span class="emo">📏</span> Высота:</span>
-                        <span class="data-value" id="iss-altitude">Загрузка...</span>
-                    </div>
-                    <div class="data-row">
-                        <span class="data-label"><span class="emo">⚡</span> Скорость:</span>
-                        <span class="data-value" id="iss-velocity">Загрузка...</span>
-                    </div>
-                    <div class="data-row">
-                        <span class="data-label"><span class="emo">👨‍🚀</span> Экипаж:</span>
-                        <span class="data-value">обычно 7 человек</span>
-                    </div>
-                    <div class="data-row">
-                        <span class="data-label"><span class="emo">🔄</span> Обновление:</span>
-                        <span class="data-value">каждые 5 сек</span>
-                    </div>
-                </div>
-                <p class="live-source">Координаты, высота и скорость: wheretheiss.at. Экипаж — справочно, не обновляется.</p>
+              </div>
+              <div aria-live="polite" aria-atomic="true">
+                <p id="next-pass">Расчёт…</p>
+                <p id="pass-info"></p>
+              </div>
+              <p class="pass-note">Время местное для выбранного города. Расчёт учитывает пролёты выше 10° над горизонтом. Станцию видно не при каждом пролёте.</p>
             </div>
-
-            <div class="live-card reveal">
-                <div class="live-header">
-                    <h3><span class="emo">🌍</span> Активные спутники, примерно</h3>
-                </div>
-                <div class="live-data">
-                    <div class="data-row">
-                        <span class="data-label">Всего на орбите:</span>
-                        <span class="data-value counter" data-target="17400">0</span>
-                    </div>
-                    <div class="data-row">
-                        <span class="data-label"><span class="emo">🛰️</span> Starlink:</span>
-                        <span class="data-value counter" data-target="11200">0</span>
-                    </div>
-                    <div class="data-row">
-                        <span class="data-label"><span class="emo">🇺🇸</span> США, вместе со Starlink:</span>
-                        <span class="data-value counter" data-target="13100">0</span>
-                    </div>
-                    <div class="data-row">
-                        <span class="data-label"><span class="emo">🇨🇳</span> Китай:</span>
-                        <span class="data-value counter" data-target="1600">0</span>
-                    </div>
-                    <div class="data-row">
-                        <span class="data-label"><span class="emo">🇷🇺</span> Россия и СНГ:</span>
-                        <span class="data-value counter" data-target="380">0</span>
-                    </div>
-                </div>
-                <p class="live-source">Подсчёт по каталогу CelesTrak SATCAT на 3 ноября 2026, округлено. Числа не обновляются автоматически.</p>
-            </div>
+          </div>
         </div>
-
-        <div class="map-container reveal">
-            <h3><span class="emo">🗺️</span> Карта пролётов в реальном времени</h3>
-            <div id="iss-map"></div>
-            <p class="map-info">Следующий пролёт МКС над Москвой (выше 10° над горизонтом): <strong id="next-pass">расчёт...</strong></p>
-            <p class="live-source" id="next-pass-details"></p>
+        <div class="flight-source"><span id="orbit-source">Проверяем данные об орбите МКС…</span>
+          <button id="retry-iss" hidden>Обновить</button>
         </div>
-    </div>
-</section>
-
-<!-- ВОЗМОЖНОСТИ -->
-<section class="features" id="features">
-    <div class="container">
-        <h2 class="section-title reveal"><span class="emo">🚀</span> Что умеет конструктор</h2>
-        <div class="features-grid">
-            <div class="feature-card reveal">
-                <div class="feature-icon emo">📦</div>
-                <h3 id="modules-count">Десятки модулей</h3>
-                <p>Сборка drag & drop из реальных компонентов спутника</p>
-            </div>
-            <div class="feature-card reveal">
-                <div class="feature-icon emo">🎨</div>
-                <h3>3D модель</h3>
-                <p>Визуализация спутника в Three.js с вращением</p>
-            </div>
-            <div class="feature-card reveal">
-                <div class="feature-icon emo">🧮</div>
-                <h3>Физика орбит</h3>
-                <p>Законы Кеплера, уравнение Циолковского</p>
-            </div>
-            <div class="feature-card reveal">
-                <div class="feature-icon emo">🛰️</div>
-                <h3>3 орбиты</h3>
-                <p>LEO, MEO, GEO — реальные параметры</p>
-            </div>
-            <div class="feature-card reveal">
-                <div class="feature-icon emo">⚡</div>
-                <h3>Энергобаланс</h3>
-                <p>Автоматический расчёт мощности</p>
-            </div>
-            <div class="feature-card reveal">
-                <div class="feature-icon emo">🔬</div>
-                <h3>Научные данные</h3>
-                <p>Положение МКС в реальном времени и расчёт её пролётов</p>
-            </div>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer" id="footer">
+    <div class="mission">
+      <div class="wrap mission-inner">
+        <div class="mission-copy">
+          <h2>Собери свой спутник</h2>
+          <p>Узнай, какой реальный спутник похож на твой по массе, орбите и набору модулей.</p>
+          <a class="action start" target="_blank" rel="noopener" href="index.html">Начать миссию<svg aria-hidden="true"><use href="#right"/></svg></a>
         </div>
-    </div>
-</section>
-<section class="orbit-calculator reveal" id="calculator">
-    <div class="container">
-        <h2 class="section-title"><span class="emo">🧮</span> Калькулятор орбитальной механики</h2>
-        <p class="section-subtitle">Измените высоту орбиты и посмотрите, как изменится скорость спутника</p>
-
-        <div class="calc-card">
-            <div class="calc-input">
-                <label>Высота орбиты: <span id="alt-value">400</span> км</label>
-                <input type="range" id="alt-slider" min="200" max="35786" value="400">
-            </div>
-            <div class="calc-results">
-                <div class="calc-item">
-                    <span>Скорость на круговой орбите:</span>
-                    <strong id="v1-speed">7.67</strong> км/с
-                </div>
-                <div class="calc-item">
-                    <span>Период обращения:</span>
-                    <strong id="orbit-period">92.4</strong> мин
-                </div>
-                <div class="calc-item">
-                    <span>Тип орбиты:</span>
-                    <strong id="orbit-type" style="color: #00ff88;">LEO (НОО)</strong>
-                </div>
-            </div>
+        <div class="draft" aria-hidden="true">
+          <svg class="flight-lines" viewBox="0 0 640 320" focusable="false">
+            <g stroke="#86a4c7" stroke-width="1">
+              <g transform="rotate(-18 320 160)">
+                <ellipse cx="320" cy="160" rx="364" ry="113" opacity=".53"/>
+                <ellipse cx="320" cy="160" rx="404" ry="146" stroke-dasharray="4 8" opacity=".43"/>
+                <ellipse cx="320" cy="160" rx="475" ry="188" opacity=".21"/>
+                <circle cx="502" cy="257.86" r="13" stroke="#ff5363" opacity=".7"/>
+                <circle cx="502" cy="257.86" r="5" stroke="none" fill="#ff4352"/>
+              </g>
+              <path d="M92 92h12m-6-6v12m449-7h12m-6-6v12M116 252h12m-6-6v12m453 20h12m-6-6v12" opacity=".7"/>
+            </g>
+          </svg>
+          <img width="1280" height="647" alt="" decoding="async" data-src="landing/media/klassika-plan.webp">
         </div>
+      </div>
     </div>
-</section>
-
-<!-- ОБРАЗОВАНИЕ -->
-<section class="education" id="education">
-    <div class="container">
-        <h2 class="section-title reveal"><span class="emo">📚</span> Образовательная ценность</h2>
-        <p class="section-subtitle reveal">Связь с ФГОС по физике и астрономии (7-11 класс)</p>
-
-        <div class="edu-content">
-            <div class="edu-card reveal">
-                <h3><span class="emo">📖</span> Чему научится школьник:</h3>
-                <ul>
-                    <li><span class="emo">✅</span> Законы Кеплера и орбитальная механика</li>
-                    <li><span class="emo">✅</span> Уравнение Циолковского</li>
-                    <li><span class="emo">✅</span> Энергетический баланс КА</li>
-                    <li><span class="emo">✅</span> Подсистемы спутника (EPS, COM, AOCS, TCS)</li>
-                    <li><span class="emo">✅</span> Первая космическая скорость: v = √(gR)</li>
-                </ul>
-            </div>
-
-            <div class="edu-cards-row">
-                <div class="edu-card-small reveal">
-                    <h3><span class="emo">👨‍🏫</span> Учителям</h3>
-                    <p>Наглядный конструктор, который можно показать на уроках физики и астрономии</p>
-                </div>
-                <div class="edu-card-small reveal">
-                    <h3><span class="emo">🎯</span> Профориентация</h3>
-                    <p>Инженер-конструктор, баллистик, связист, системный инженер</p>
-                </div>
-            </div>
-        </div>
+    <div class="wrap foot-inner">
+      <a class="brand" href="#home" aria-label="Orbit Logic, в начало">ORBIT LOGIC<span></span></a>
+      <nav class="foot-nav" aria-label="Разделы сайта">
+        <a href="#about">О проекте</a>
+        <a href="#catalog">Спутники</a>
+        <a href="#live">МКС онлайн</a>
+      </nav>
+      <a class="back-top" href="#home">Наверх<svg aria-hidden="true"><use href="#down"/></svg></a>
     </div>
-</section>
-
-<!-- CTA -->
-<section class="cta-section">
-    <div class="container">
-        <h2 class="cta-title reveal"><span class="emo">🚀</span> Готов собрать свой спутник?</h2>
-        <p class="cta-subtitle reveal">Выбери орбиту, установи модули и проверь, долетит ли он</p>
-        <a href="index.html" class="btn-primary btn-large reveal"><span class="emo">🚀</span> Начать миссию</a>
-        <p class="cta-footer reveal"><span class="emo">🎓</span> Проект для Всероссийского конкурса 2026</p>
+    <div class="wrap tail">
+      <small>© 2026 Orbit Logic</small>
+      <button id="credits" aria-haspopup="dialog" aria-controls="source">Источники съёмки</button>
     </div>
-</section>
-
-<!-- ФУТЕР -->
-<footer class="footer">
-    <div class="container">
-        <div class="footer-content">
-            <div class="footer-logo">
-                <span class="emo">🛰️</span>
-                <span>ORBIT LOGIC</span>
-            </div>
-            <div class="footer-links">
-                <a href="#about">О проекте</a>
-                <a href="#live">Реальный космос</a>
-                <a href="#features">Возможности</a>
-                <a href="#education">Образование</a>
-            </div>
-            <p class="footer-copy">© 2026 Orbit Logic. Всероссийский конкурс проектов.</p>
-        </div>
+  </footer>
+  <dialog id="photo" aria-labelledby="photo-credit">
+    <button class="dismiss" aria-label="Закрыть фотографию"><svg aria-hidden="true"><use href="#close"/></svg></button>
+    <div class="photo-view">
+      <button id="magnify" aria-label="Увеличить детали" aria-pressed="false" title="Увеличить детали"><img alt=""></button>
     </div>
-</footer>
-
-<script src="iss-pass.js"></script>
-<script src="start.js"></script>
-<!-- АНИМАЦИЯ ЗАПУСКА -->
-<div class="launch-overlay" id="launchOverlay">
-    <div class="launch-text" id="launchText">3</div>
-</div>
-</body>
-</html>
+    <div id="photo-credit"></div>
+  </dialog>
+  <dialog id="source" aria-labelledby="source-title">
+    <div class="dlg-head"><h2 id="source-title">Съёмка с МКС</h2><button class="dismiss" aria-label="Закрыть"><svg aria-hidden="true"><use href="#close"/></svg></button></div>
+    <p lang="en">Video courtesy of the Earth Science and Remote Sensing Unit, NASA Johnson Space Center</p>
+    <ul>
+      <li><a href="https://eol.jsc.nasa.gov/BeyondThePhotography/CrewEarthObservationsVideos/#pmc_iss_20120605" target="_blank" rel="noopener">Горизонт Земли</a></li>
+      <li><a href="https://eol.jsc.nasa.gov/BeyondThePhotography/CrewEarthObservationsVideos/#moonset_iss_20120109" target="_blank" rel="noopener">Луна над Атлантикой</a></li>
+      <li><a href="https://eol.jsc.nasa.gov/BeyondThePhotography/CrewEarthObservationsVideos/#sunsetchina_iss_20120413" target="_blank" rel="noopener">Закат над Землёй</a></li>
+      <li><a href="https://eol.jsc.nasa.gov/BeyondThePhotography/CrewEarthObservationsVideos/#borealis_iss_20111221" target="_blank" rel="noopener">Москва и северное сияние</a></li>
+    </ul>
+  </dialog>
+</body></html>

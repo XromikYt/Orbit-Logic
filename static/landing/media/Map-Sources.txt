@@ -1,0 +1,33 @@
+Orbit Logic. Карта МКС в макете v9
+
+Карта
+Leaflet 1.9.4, лицензия в lib/LICENSE
+https://leafletjs.com/reference.html
+Основное изображение и подписи Esri, как в static/start.js проекта
+https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer
+https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer
+Резервная карта OpenStreetMap
+https://www.openstreetmap.org/copyright
+Резерв без сети — снимок Blue Marble из static/img/earth/earth_4096.jpg проекта. Координаты строк пересчитываются под проекцию веб-карты.
+
+Орбита
+Расчёт SGP4 в satellite.js 5.0.0, лицензия в lib/LICENSE.md
+https://github.com/shashwatak/satellite-js
+Международная космическая станция, NORAD 25544
+https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE
+https://api.wheretheiss.at/v1/satellites/25544/tles?format=text
+Начальные две строки элементов в station.js получены от CelesTrak 14.12.2026. Эпоха резервного набора — 13.12.2026 20:08:02,501 UTC. Эпоха орбиты отображается под картой в UTC. По истечении трёх суток без свежих элементов координаты, трасса и прогноз отключаются. Местоположение вычисляется в браузере.
+
+Города
+Москва и алгоритм поиска пролёта выше 10° взяты из static/iss-pass.js проекта. Для остальных городов высота наблюдателя приближённо принята равной нулю. Дополнительные координаты
+https://ungegn.un.org/dashboard/cities/details?id=1617
+https://ungegn.un.org/dashboard/cities/details?id=1705
+https://timehelper.ru/coordinates
+https://geloky.com/distance/from/Saint%2BPetersburg%2BRussia/to/Kazan%2BRussia
+Время пролёта задаётся часовым поясом выбранного города. Прогноз геометрический, условия освещения не учитываются.
+
+Проверка 14.12.2026
+Данные обновляются по сети при открытом разделе. Если основной источник недоступен, используется резервный. Код проверяет номер и обозначение МКС, контрольные суммы, возраст элементов и возможность расчёта. Устаревший набор не заменяет более новый. После успешного получения элементов повторная проверка выполняется через два часа. При ошибке предусмотрена повторная попытка через десять минут.
+https://celestrak.org/norad/documentation/tle-fmt.php
+https://wheretheiss.at/w/developer
+Показаны геодезические широта и долгота, высота над эллипсоидом WGS84 и модуль орбитальной скорости в инерциальной системе TEME. Это расчёт по орбитальным элементам. Положение и обе границы траектории на 30 минут назад и вперёд уточняются каждую секунду. Часы в заголовке показывают московское время, окна пролёта — местное время выбранного города.

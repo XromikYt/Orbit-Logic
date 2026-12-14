@@ -1,0 +1,45 @@
+Фотографии и справочные материалы галереи Orbit Logic
+
+Фотографии с Wikimedia Commons. Для карточек кадрирование задано в CSS. В окне просмотра открывается полный кадр. Файлы фотографий не редактировались.
+
+Спутник-1 · 1957
+На фотографии — макет «Спутника-1».
+sputnik1.jpg · NSSDC, NASA · Wikimedia Commons
+https://commons.wikimedia.org/wiki/File:Sputnik_asm.jpg
+Public domain · PD-USGov-NASA
+ТАСС · https://spec.tass.ru/sputnik/sputnik_one
+
+ГЛОНАСС-М · 2003
+На фотографии — макет «ГЛОНАСС-М».
+glonass_m.jpg · Vitaly V. Kuzmin · Wikimedia Commons
+https://commons.wikimedia.org/wiki/File:Glonass-M_spacecraft_-_ParkPatriot2015part13-491.jpg
+CC BY-SA 4.0 · https://creativecommons.org/licenses/by-sa/4.0/
+Парк «Патриот» · https://www.parkpatriot.ru/o-parke/tekhnika-parka/kosmicheskiy-apparat-glonass-m/
+
+Электро-Л № 1 · 2011
+На фотографии — макет «Электро-Л».
+elektro_l1.jpg · MKonair · Wikimedia Commons
+https://commons.wikimedia.org/wiki/File:Electro-L_Cebit_2011.jpg
+CC BY-SA 2.0 · https://creativecommons.org/licenses/by-sa/2.0/
+НПО Лавочкина · https://www.laspace.ru/ru/activities/archive_launch/elektro-l-1/
+
+Ионосфера-М · 2024
+На фотографии — макет «Ионосферы-М».
+ionosfera_m.jpg · TanyaIKIRAS · Wikimedia Commons
+https://commons.wikimedia.org/wiki/File:Макет_космического_аппарата_«Ионосфера-М»_перспективного_проекта_«Ионозонд»,_ИКИ_РАН.jpg
+CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/
+ИКИ РАН · https://iki.cosmos.ru/research/missions/ionozond
+РЦПОД · https://rcpod.ru/about/kosmicheskie-apparaty/detail.php?ID=1733
+
+Проверка 14.12.2026
+«Спутник-1» — 04.10.1957, 83,6 кг, низкая околоземная орбита, диаметр 58 см, четыре антенны.
+https://tass.ru/infographics/10215
+«ГЛОНАСС-М» — первый запуск 10.12.2003, 1 415 кг, средняя околоземная орбита высотой 19 100 км.
+https://tass.ru/info/5754908
+«Электро-Л» № 1 — 20.01.2011, 1 890 кг по архиву НПО Лавочкина, геостационарная орбита. Штатный интервал съёмки — 30 минут. При необходимости съёмку можно проводить чаще.
+https://www.laspace.ru/ru/activities/archive_launch/elektro-l-1/
+https://www.laspace.ru/upload/iblock/87f/tc81qhw0e15trkvj1d92grtxuqn6b25s.pdf#page=73
+«Ионосфера-М» — первый запуск 05.11.2024, солнечно-синхронная орбита. РЦПОД приводит 400 кг, «Научная Россия» указывает 430 кг. Оставлена округлённая оценка ≈ 400 кг. Точную массу конкретного аппарата по этим публикациям установить однозначно нельзя.
+https://iki.cosmos.ru/news/gk-roskosmos-raketa-soyuz-2-1b-s-dvumya-geliogeofizicheskimi-sputnikami-ionosfera-m-startovala
+https://rcpod.ru/about/kosmicheskie-apparaty/detail.php?ID=1733
+https://scientificrussia.ru/articles/ionozond-universat-i-ne-tolko-rekordnoe-kolicestvo-rossijskih-kosmiceskih-apparatov-zapuseno-na-orbitu
