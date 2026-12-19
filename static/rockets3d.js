@@ -22,7 +22,7 @@
     const M = 0.2;                       // 1 метр = 0,2 единицы сцены
     const TAU = Math.PI * 2, D2R = Math.PI / 180;
     const UP = new THREE.Vector3(0, 1, 0);
-    const SPACING = 11.5;                // метры между ракетами «в ряд»
+    const SPACING = 17;                // метры между ракетами «в ряд»
 
     // Только внешний вид: раскраска и особенности формы
     const STYLE = {
@@ -426,10 +426,20 @@
             return {x: (vec.x + 1) / 2 * w, y: (1 - vec.y) / 2 * h};
         };
         if (labels[0].type === 'name') {
-            labels.forEach((l, i) => {
-                vec.set(l.rocket.root.position.x * M, -3.2 * M, 0).project(camera);
-                const x = (vec.x + 1) / 2 * w, y = (1 - vec.y) / 2 * h;
-                l.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(Math.min(h - 40, y + (i % 2) * 6))}px) translateX(-50%)`;
+            // Раздвигаем подписи в экранных координатах, когда модель уменьшена.
+            const positions=labels.map(({rocket})=>{
+                vec.set(rocket.root.position.x*M,-3.2*M,0).project(camera);
+                return (vec.x+1)*w/2;
+            });
+            const count=labels.length, gap=4;
+            const size=Math.max(...labels.map(l=>l.el.offsetWidth));
+            const step=Math.min((w-size-4)/Math.max(1,count-1),Math.max(size+gap,(positions[1]||positions[0])-positions[0]));
+            const half=(count-1)*step/2;
+            const center=Math.max(half+size/2+2,Math.min(w-half-size/2-2,(positions[0]+positions[count-1])/2));
+            labels.forEach((l,i)=>{
+                const x=Math.round(center-half+i*step);
+                const y=Math.min(h-l.el.offsetHeight-4,Math.round((1-vec.y)*h/2));
+                l.el.style.transform='translate('+x+'px,'+y+'px) translateX(-50%)';
             });
             return;
         }
@@ -439,13 +449,16 @@
             l.el.style.visibility = l.part.group.visible ? 'visible' : 'hidden';
             return {l, x: best.x, y: best.y};
         }).sort((a, b) => a.y - b.y);
-        let floor = 4;
-        list.forEach(it => {
-            const height = it.l.el.offsetHeight || 24;
-            const y = Math.max(floor, it.y - height / 2);
-            floor = y + height + 4;
-            const x = Math.min(w - (it.l.el.offsetWidth || 150) - 6, Math.max(w * 0.5, it.x + 18));
-            it.l.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(Math.min(y, h - height - 4))}px)`;
+        // Оставляем место последующим подписям даже у нижнего края сцены.
+        const sizes=list.map(it=>it.l.el.offsetHeight||24);
+        let floor=4, remaining=sizes.reduce((sum,size)=>sum+size+4,0);
+        list.forEach((it,i)=>{
+            const height=sizes[i];
+            const y=Math.max(floor,Math.min(it.y-height/2,h-remaining));
+            floor=y+height+4;
+            remaining-=height+4;
+            const x=Math.min(w-(it.l.el.offsetWidth||150)-6,Math.max(w*.5,it.x+18));
+            it.l.el.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px)';
         });
     }
 
@@ -454,7 +467,7 @@
         let yMin = -4, yMax = 60.5, halfW = 13, shift = -1.5;        // один и тот же масштаб для любой ракеты
         if (mode === 'all') {
             const count = Object.keys(rockets).length, left = rowX(0, count) - 15, right = rowX(count - 1, count) + 7;
-            halfW = Math.max(15, (right - left) / 2); shift = (left + right) / 2; yMin = -9; yMax = 62;
+            halfW = Math.max(15, (right - left) / 2); shift = (left + right) / 2; yMin = host.clientHeight<355 ? -13 : -10; yMax = 62;
         }
         else if (exploded && rockets[currentId]) {
             yMax = rockets[currentId].explodedTop + 3; yMin = -7; halfW = 17; shift = 6.5;     // справа остаётся место под подписи
@@ -467,6 +480,7 @@
         raf = requestAnimationFrame(frame);
         const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
         last = now;
+        if (!host.clientWidth) return;
         if (!dragging && now - lastDrag > 1800 && !exploded) yaw += dt * 0.22;
         const k = 1 - Math.exp(-dt * 3.4);
         eAmount += ((exploded ? 1 : 0) - eAmount) * k;

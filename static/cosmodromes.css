@@ -1,0 +1,75 @@
+/* Общий вид, камера и размеры глобуса остаются прежними. */
+#globeScreen{
+    --font-head:Golos,Arial,sans-serif;
+    --font-body:Golos,Arial,sans-serif;
+    --font-num:Golos,Arial,sans-serif;
+    --gs-muted:#abc1d7;
+    --gs-card:#091829;
+    --gs-line:#304b66;
+    --gs-accent:#88dcff;
+    --gs-text:#e3f3ff;
+    background:linear-gradient(#010610ab,#010611b8),url(img/earth/sky.webp) center/cover #020712;
+}
+#gsTitle{
+    display:inline-block;position:relative;
+    color:#e4f6ff;font-weight:600;letter-spacing:.045em;text-transform:uppercase;
+    text-shadow:0 1px 5px #02060e,0 0 18px #3eafff63
+}
+#gsTitle:before{
+    content:'';position:absolute;inset:14% auto 14% -20px;width:4px;
+    background:#abecff;box-shadow:7px 0 #439ad7,0 0 12px #2faaff;transform:skewX(-19deg)
+}
+#gsSub{color:#bed1e5}
+#globeScreen .gs-chip,#globeScreen .gl-label,#globeScreen .gl-tip,
+#globeScreen #gsAllBtn,#globeScreen .gs-close{
+    color:#e3f4ff;background:linear-gradient(110deg,#102c46fa,#081729fa);
+    border:1px solid #5384a7;border-radius:6px;box-shadow:0 2px 9px #0006;
+    font-weight:550;letter-spacing:normal
+}
+#globeScreen .gl-label{padding:5px 11px;font-size:13px;border-color:#86c5e8}
+#globeScreen .gs-chip{border-color:#3a5e7d}
+#globeScreen .gs-chip b{font-weight:600}
+#globeScreen :is(.gs-close,.gs-chip,.gl-label,#gsAllBtn):is(:hover,:focus-visible,.active){
+    background:linear-gradient(105deg,#18446a,#10314e);border-color:#8cdeff;
+    color:#fff;box-shadow:inset 0 0 12px #45bfff2b,0 0 12px #24aaff42
+}
+#globeScreen #globeView .gl-label.active{color:#061626;background:#93e5ff;border-color:#e1faff}
+#globeScreen #gsDock .gs-chip.active{box-shadow:inset 0 -2px #85e1ff,inset 0 0 16px #2fafff36}
+#globeScreen button:focus-visible{outline:2px solid #e8faff;outline-offset:2px}
+#globeScreen .gs-caption,#globeScreen .gs-credit{color:#b4c5da}
+#gsPanel{border-color:#395c7a;border-radius:12px;background:linear-gradient(155deg,#102840,#091727 50%);box-shadow:0 6px 26px #0005}
+#gsPanelBody{scrollbar-color:#466785 transparent;scrollbar-width:thin}
+#gsPanel :is(.gs-art,.gs-site,.gs-inc,.gs-stat,.gs-rocket,.gs-formula,.gs-note,.gs-preset){border-radius:6px}
+#gsPanel .gs-sub{color:#bce9ff;font-weight:600}
+#gsPanel .gs-sub:before{border-radius:0;transform:rotate(45deg);width:6px;height:6px}
+#gsPanel .gs-small{color:var(--gs-muted)}
+#gsPanel .gs-preset:hover{background:#173651;border-color:var(--gs-accent)}
+#gsPanel .gs-row.total b{color:#a7e6ff}
+@media(max-width:900px){
+    #gsPanel{border-radius:12px 12px 0 0}
+    #gsTitle{font-size:clamp(15px,4.4vw,20px)}
+    #gsSub{font-size:12px}
+    #globeScreen .gs-chip{padding-inline:11px}
+    #globeScreen .gl-label{font-size:12px;padding:5px 9px}
+}
+@media(max-width:365px){
+    #gsDock{gap:6px}
+    #globeScreen .gs-chip{padding-inline:8px}
+    #globeScreen .gs-chip b{font-size:13px}
+}
+#globeScreen #gsPanel .gs-row b{font-variant-numeric:tabular-nums}
+@media(min-width:901px) and (max-width:1150px){
+    #globeScreen.panel-open #gsTitle{font-size:clamp(16px,1.8vw,20px)}
+    #globeScreen.panel-open .gs-top{grid-template-columns:104px minmax(0,1fr) 104px;gap:8px;padding-inline:12px}
+    #globeScreen.panel-open #gsAllBtn{padding-inline:10px}
+    #globeScreen.panel-open .gs-chip{padding-inline:8px;min-width:0}
+}
+@media(max-height:500px) and (orientation:landscape) and (max-width:900px){
+    #globeScreen .gs-top{padding:7px 12px 12px}
+    #globeScreen .gs-bottom{padding:12px 10px 6px;gap:4px}
+    #globeScreen .gs-chip{padding-block:5px}
+    #globeScreen #gsTitle{font-size:16px}
+    #globeScreen #gsSub{font-size:11px}
+    #gsPanel{height:55%}
+}
+

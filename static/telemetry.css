@@ -1,0 +1,131 @@
+.instruments{
+    --sky:#8bb8ff;--mint:#72dab6;--alarm:#ff8792;--secondary:#acb9cb;
+    --block:clamp(12px,2.1dvh,23px);
+    scrollbar-gutter:stable;
+}
+#mainScreen .instruments{padding:0 16px 14px 19px}
+.instruments :is(h2,h3,p),#mathDialog :is(h2,h3,p){
+    color:inherit;line-height:1.3;text-transform:none;letter-spacing:normal;
+    padding:0;margin:0;border:0;text-shadow:none
+}
+.tmTitle,.tmOrbit,.tmRead,.tmPair,.tmFacts{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.tmTitle{height:64px}
+.tmTitle h2{font-size:18px;font-weight:600}
+#mainScreen #goChecks{font-size:12px;min-height:40px;color:#bed3f0;white-space:nowrap}
+#mainScreen #goChecks.ready{color:var(--mint)}
+#mainScreen #goChecks:hover{text-decoration:underline;text-underline-offset:4px}
+.tmOrbit{padding-bottom:var(--block);font-size:13px;color:var(--secondary)}
+.tmOrbit select{min-width:0;max-width:60%;padding:8px 6px;font:500 13px Golos,Arial;color:#f4f8ff;background:#182231;border:1px solid #354154;border-radius:6px;cursor:pointer;color-scheme:dark}
+.tmMetric,.tmFacts{padding:var(--block) 0;border-top:1px solid var(--line)}
+.tmMetric{--tone:var(--mint)}
+.tmMetric[data-state=bad]{--tone:var(--alarm)}
+.tmMetric[data-state=empty]{--tone:#e3eaf5}
+.tmMetric h3{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:550;color:#edf2fa}
+#mainScreen .tmMetric svg,#mainScreen #mathOpen svg{height:18px;width:18px;color:#a6bad2}
+.tmRead{margin:6px 0 10px;align-items:baseline;color:var(--secondary);font-size:12px}
+.tmRead strong{color:var(--tone);font-size:clamp(21px,1.7vw,27px);letter-spacing:-.03em;line-height:1.18;font-weight:600;white-space:nowrap}
+.tmRead span{text-align:right}
+.tmMetric[data-state=bad] .tmRead span{color:var(--alarm)}
+.tmPair,.tmPower,.tmFacts{font-size:12px;color:var(--secondary)}
+.instruments b{color:#e2ebf7;font-weight:500;white-space:nowrap}
+.tmPair{margin-top:8px;flex-wrap:wrap}
+.tmScale{display:flex;height:6px;border-radius:3px;overflow:hidden;background:#293649}
+.tmScale i{background:var(--mint)}
+.tmStack #massBar{background:var(--sky)}
+.tmStack #fuelBar{background:#ffbf72}
+#teleMass[data-state=bad] #massBar,#teleEnergy[data-state=bad] #loadBar,#batteryBar{background:var(--tone)}
+#teleMass .tmPair span:before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:2px;background:var(--sky)}
+#teleMass[data-state=bad] .tmPair span:first-child:before{background:var(--alarm)}
+#teleMass .tmPair span:last-child:before{background:#ffbf72}
+#teleMass .tmWarning{font-size:12px;color:var(--alarm);margin-top:6px}
+.tmPower{display:grid;grid-template-columns:auto minmax(36px,1fr) auto;align-items:center;gap:7px 10px}
+.tmPower b{text-align:right}
+.tmPower .tmScale{height:5px}
+#loadBar{background:var(--sky)}
+.tmCells{height:10px;border-radius:2px;mask:repeating-linear-gradient(90deg,black 0 calc(5% - 2px),transparent calc(5% - 2px) 5%)}
+.tmFacts div{display:grid;gap:4px}
+.tmFacts div:last-child{text-align:right}
+.tmFacts b{font-size:13px}
+#mainScreen #mathOpen{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px;border-radius:6px;background:#192434;border:1px solid #314156;color:#dce7f8;font:500 13px Golos,Arial}
+#mainScreen #mathOpen:hover{background:#23344b;border-color:#587195}
+#mathDialog{width:min(510px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overflow:auto;padding:24px;
+    color:#edf3fb;background:#131d2b;border:1px solid #344155;border-radius:14px;box-shadow:0 24px 80px #0009;
+    font:14px/1.45 Golos,Arial;font-variant-numeric:tabular-nums;scrollbar-width:thin}
+#mathDialog::backdrop{background:#020610b8;backdrop-filter:blur(4px)}
+#mathDialog button{font:inherit;cursor:pointer;background:none;border:0;color:#b1bfd4;padding:0;min-height:42px}
+#mathDialog button:hover{color:white}
+#mathDialog form{float:right}
+#mathDialog form button{width:38px;font-size:24px;line-height:1}
+#mathContext{font-size:13px;color:#b4c7df}
+#mathDialog h2{font-size:22px;font-weight:600;margin-top:3px}
+#mathDialog nav{display:flex;justify-content:space-between;gap:6px;margin-top:12px;border-bottom:1px solid #344155}
+#mathDialog nav button{border-bottom:2px solid transparent;font-weight:550}
+#mathDialog [aria-pressed=true]{color:white;border-color:#ef3443}
+#mathSteps section{margin-top:17px}
+#mathSteps h3{font-size:15px;font-weight:550}
+#mathSteps .equation{background:#0b1421;color:#b7d7ff;font-size:15px;font-weight:500;padding:9px 12px;border-radius:6px;margin:6px 0;overflow-wrap:anywhere}
+#mathSteps p,#mathDialog .mathNote{font-size:13px;color:#b9c5d6;line-height:1.45}
+#mathDialog .mathNote{margin-top:18px;border-top:1px solid #344155;padding-top:12px;font-size:12px;color:#a3b1c6}
+@media(min-width:931px) and (max-height:735px){
+ .instruments{--block:10px}
+ .tmTitle{height:50px}
+ .tmRead{margin:4px 0 7px}
+ .tmRead strong{font-size:21px}
+ .tmPair{margin-top:5px}
+}
+@media(max-width:930px){
+ .instruments{--block:11px}
+ #mainScreen .instruments{padding:0 15px 20px}
+ .tmTitle{height:46px}
+ .tmTitle h2{font-size:16px}
+ .tmRead{margin:5px 0 8px}
+ .tmPair{margin-top:6px}
+}
+@media(max-width:480px){
+ #mathDialog{padding:16px;font-size:13px}
+ #mathDialog h2{font-size:20px}
+ #mathSteps .equation{font-size:14px}
+}
+@media(max-width:350px){
+ #mathDialog nav button{font-size:12px}
+}
+@media(prefers-reduced-motion:no-preference){.tmScale i{transition:width .25s ease,background .25s ease}}
+@media(max-width:930px){
+    #mainScreen aside.instruments{
+        --block:6px;
+        padding:0 14px 6px;
+        scrollbar-gutter:auto
+    }
+    .tmTitle{float:right;height:48px}
+    .tmTitle h2,.tmOrbit label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+    .tmOrbit{height:48px;padding:0}
+    .tmOrbit select{max-width:100%;font-size:12px;padding:7px}
+    .tmMetric{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 4px;clear:both}
+    .tmMetric h3{font-size:13px;gap:6px}
+    .tmRead{margin:0;justify-content:end}
+    .tmRead strong{font-size:17px}
+    .tmRead span{font-size:11px}
+    .tmPair,.tmPower,.tmMetric>.tmScale,.tmWarning{grid-column:1/-1}
+    .tmPair{margin-top:0}
+    .tmPower{row-gap:4px}
+    .tmCells{height:8px}
+    .tmFacts div{gap:2px}
+    .tmFacts{padding:8px 0}
+    #mainScreen #mathOpen{min-height:36px}
+}
+@media(max-width:480px),(max-width:930px) and (orientation:landscape){
+    .tmRead span{display:none}
+    #teleMass .tmRead span{display:block}
+    #teleMass .tmRead{gap:5px}
+    #teleMass .tmRead span{font-size:0}
+    #teleMass .tmRead span:after{content:attr(data-limit);font-size:12px}
+}
+@media(max-width:360px),(max-width:760px) and (orientation:landscape){
+    #mainScreen aside.instruments{padding-inline:10px}
+    .tmMetric h3{font-size:12px}
+    .tmRead strong{font-size:15px}
+    .tmPower,.tmPair{font-size:11px}
+    #mainScreen .tmMetric h3 svg{display:none}
+}
+
+

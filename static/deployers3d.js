@@ -505,7 +505,7 @@
         const c = current ? current.cam : {ty0: 1.7, d0: 9, ty1: 2.5, d1: 12};
         const s = playT < 0 ? 0 : E.io(seg(playT, 1.0, 3.6));
         const narrow = camera ? Math.max(1, 1.35 / camera.aspect) : 1;
-        return {ty: c.ty0 + (c.ty1 - c.ty0) * s, d: (c.d0 + (c.d1 - c.d0) * s) * narrow * zoom};
+        return {ty: c.ty0 + (c.ty1 - c.ty0) * s - .32*(1-s), d: (c.d0 + (c.d1 - c.d0) * s) * narrow * zoom * 1.08};
     }
 
     function frame(now) {
@@ -518,6 +518,7 @@
             playT += dt;
             if (playT >= END_TIME) { playT = END_TIME; setState('done'); }
         }
+        if (!host.clientWidth) return;
         if (current) current.update(playT);
 
         const goal = camGoal(), k = 1 - Math.exp(-dt * 3.2);
@@ -589,7 +590,7 @@
             playT = -1;
             setState('idle');
             current.update(-1);
-            ty = current.cam.ty0; dist = current.cam.d0 * (camera ? Math.max(1, 1.35 / camera.aspect) : 1) * zoom;
+            const goal=camGoal(); ty=goal.ty; dist=goal.d;
             return true;
         },
 

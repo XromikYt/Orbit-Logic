@@ -1,0 +1,41 @@
+.studio{
+    background:
+       radial-gradient(ellipse at 39% 47%,#16273d 0%,#0b1526 40%,transparent 73%),
+       radial-gradient(ellipse at 88% 90%,#102139,transparent 58%),#040913;
+}
+#starField{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.studio .optics{border-color:#b0d1ea17;opacity:.63}
+.studio .optics:before{opacity:.68}
+.studio .optics div{border-color:#c1e3ff14}
+#mainScreen #axisView{position:absolute;right:2%;bottom:2.5%;width:74px;height:74px;pointer-events:none;stroke:none;font:600 11px Golos,Arial}
+#mainScreen #expandView{
+    display:grid;place-items:center;position:absolute;top:5%;right:4%;width:40px;height:40px;
+    background:#182231d9;border:1px solid #ffffff25;border-radius:6px;color:#e5edf9
+}
+#mainScreen #expandView:hover{background:#304058}
+#expandView[aria-pressed=true] .expand-icon,#expandView[aria-pressed=false] .shrink-icon{display:none}
+#mainScreen.fallback :is(#axisView,#expandView,#starField){display:none}
+#mainScreen.view-open{z-index:3100}
+.studio.large-view{position:fixed;inset:0;z-index:5}
+.studio:is(.large-view,:fullscreen){border:0;width:100vw;height:100dvh}
+.studio:is(.large-view,:fullscreen) .hint{display:none}
+.studio:is(.large-view,:fullscreen) #satellite3d{inset:1% 2%}
+@container (max-width:540px){
+    #mainScreen #axisView{width:53px;height:53px;right:6px;bottom:6px;font-size:14px}
+    #mainScreen #expandView{top:12px;right:12px}
+    .hint{width:66%;left:17%;font-size:12px}
+}
+@container (max-height:335px){
+    #mainScreen #axisView{width:48px;height:48px;bottom:3px;right:8px;font-size:14px}
+    #mainScreen .tools{gap:4px}
+    #mainScreen .tools button,#mainScreen #expandView{width:36px;height:36px}
+}
+@container (max-height:265px){
+    #mainScreen #axisView{left:10px;right:auto}
+    #mainScreen .tools{top:auto;bottom:8px;transform:none}
+    #mainScreen #expandView{top:8px}
+    .hint{display:none}
+}
+@container (max-height:218px){
+    #mainScreen .tools{display:flex}
+}

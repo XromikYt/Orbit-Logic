@@ -55,9 +55,17 @@
         };
         const side = bright => face(x => {
             const g = x.createLinearGradient(0, 0, 0, S);
-            g.addColorStop(0, '#6f8fc8'); g.addColorStop(0.5, '#2a3a60'); g.addColorStop(1, '#1b4a8a');
+            g.addColorStop(0, '#95a5c1'); g.addColorStop(0.5, '#17243a'); g.addColorStop(.73, '#385076'); g.addColorStop(1, '#213147');
             x.fillStyle = g; x.fillRect(0, 0, S, S);
-            if (bright) { x.fillStyle = 'rgba(255,255,255,0.9)'; x.fillRect(26, 24, 76, 20); }
+            if(bright){
+                const band=x.createLinearGradient(0,8,0,70);
+                band.addColorStop(0,'#ffffff00');
+                band.addColorStop(.4,'#ffffffe6');
+                band.addColorStop(.48,'#ffffff66');
+                band.addColorStop(1,'#ffffff00');
+                x.fillStyle=band;
+                x.fillRect(0,8,S,62);
+            }
         });
         const top = face(x => {
             x.fillStyle = '#9db6e6'; x.fillRect(0, 0, S, S);
@@ -65,7 +73,7 @@
             g.addColorStop(0, '#ffffff'); g.addColorStop(1, 'rgba(255,255,255,0)');
             x.fillStyle = g; x.fillRect(0, 0, S, S);
         });
-        const bottom = face(x => { x.fillStyle = '#1f5fae'; x.fillRect(0, 0, S, S); });
+        const bottom = face(x => { x.fillStyle = '#213147'; x.fillRect(0, 0, S, S); });
         // порядок граней: +x, -x, +y, -y, +z, -z
         const tex = new THREE.CubeTexture([side(true), side(false), top, bottom, side(true), side(false)]);
         tex.needsUpdate = true;
@@ -75,7 +83,7 @@
     function ensureScene() {
         if (sceneReady || !scene) return;
         try { scene.environment = makeEnv(); } catch (e) { console.warn('3D: окружение не создано', e); }
-        scene.add(new THREE.HemisphereLight(0xaac8ff, 0x20243a, 0.5));
+        // Освещение устанавливается в studioView.light().
         sceneReady = true;
     }
 
@@ -88,15 +96,15 @@
         const c = document.createElement('canvas');
         c.width = cols * cw; c.height = rows * ch;
         const x = c.getContext('2d');
-        x.fillStyle = '#c9a64a';                                   // золотая рамка между элементами
+        x.fillStyle = '#957e4d';                                   // золотая рамка между элементами
         x.fillRect(0, 0, c.width, c.height);
         for (let i = 0; i < cols; i++) {
             for (let j = 0; j < rows; j++) {
                 const g = x.createLinearGradient(i * cw, j * ch, (i + 1) * cw, (j + 1) * ch);
-                g.addColorStop(0, '#2a5bc4'); g.addColorStop(1, '#10296b');
+                g.addColorStop(0, '#254897'); g.addColorStop(1, '#0f245a');
                 x.fillStyle = g;
                 x.fillRect(i * cw + 2, j * ch + 2, cw - 4, ch - 4);
-                x.strokeStyle = 'rgba(150,190,255,0.55)';
+                x.strokeStyle = 'rgba(121,160,230,0.38)';
                 x.lineWidth = 1;
                 for (let k = 1; k < 4; k++) {
                     const lx = i * cw + 2 + k * (cw - 4) / 4;
@@ -112,7 +120,7 @@
 
     function solarPlate(w, l, cols, rows) {
         const edge = mat(0xdfe5ef, 0.7, 0.3);
-        const face = mat(0xffffff, 0.55, 0.3, {map: solarTex(cols, rows), emissive: 0x0b2a70, emissiveIntensity: 0.35});
+        const face = mat(0xffffff, 0.55, 0.3, {map: solarTex(cols, rows), emissive: 0x0b2053, emissiveIntensity: 0.35});
         return new THREE.Mesh(box(w, l, 0.035), [edge, edge, edge, edge, face, face]);   // грани +z/-z — с элементами
     }
     function put(parent, obj, x, y, z) {
@@ -192,7 +200,7 @@
         add(g, cyl(0.02, 0.02, 0.18, 8), STEEL(), 0, 0.09, 0);
         const fan = new THREE.Group();
         fan.position.y = 0.18;
-        const face = mat(0xffffff, 0.5, 0.3, {map: solarTex(2, 6), emissive: 0x0b2a70, emissiveIntensity: 0.35, side: THREE.DoubleSide});
+        const face = mat(0xffffff, 0.5, 0.3, {map: solarTex(2, 6), emissive: 0x0b2053, emissiveIntensity: 0.35, side: THREE.DoubleSide});
         for (let i = 0; i < 5; i++) {
             const start = (40 + i * 20) * D2R;
             add(fan, new THREE.CircleGeometry(R, 10, start, 18 * D2R), face);
@@ -455,12 +463,56 @@
     const slot = (p, n) => ({p: new THREE.Vector3(p[0], p[1], p[2]), n: new THREE.Vector3(n[0], n[1], n[2]).normalize()});
 
     // ---- CubeSat 3U: высокий корпус, грани ±X в солнечных элементах ----
+    // Панель из анодированного алюминия. Детали крепежа нанесены на текстуру.
+    function sidePlate(){
+        if(texCache.plate) return texCache.plate;
+        const c=document.createElement('canvas');
+        c.width=256; c.height=768;
+        const x=c.getContext('2d');
+        x.fillStyle='#414b5a'; x.fillRect(0,0,256,768);
+        for(let i=0;i<3;i++){
+            x.save();
+            x.translate(0,i*256);
+            const g=x.createLinearGradient(0,0,240,180);
+            g.addColorStop(0,'#939fab');g.addColorStop(.45,'#ced4da');g.addColorStop(1,'#a1aebf');
+            x.fillStyle=g;x.fillRect(6,3,244,250);
+            x.strokeStyle='#768397';x.lineWidth=2;
+            x.strokeRect(22,12,212,232);
+            x.fillStyle='#5e697c';
+            for(const px of [33,223]) for(const py of [23,128,233]){
+                x.beginPath();x.arc(px,py,4.7,0,2*Math.PI);x.fill();
+                x.strokeStyle='#d5dce2';x.stroke();
+                x.fillRect(px-2,py-1,4,2);
+            }
+            if(i===1){
+                x.fillStyle='#273443';x.fillRect(55,70,146,69);
+                x.fillStyle='#e6ebf0';x.font='bold 17px Arial';x.fillText('ORBIT LOGIC',70,98);
+                x.fillStyle='#ff4757';x.fillRect(70,108,20,5);
+                x.fillStyle='#d5dce7';x.font='12px monospace';x.fillText('CUBESAT 3U',99,117);
+                x.fillStyle='#3a4659';
+                for(let j=0;j<7;j++) x.fillRect(72+j*17,173,8,27);
+            }else{
+                x.strokeStyle='#8995a7';
+                x.strokeRect(52,42,152,172);
+                x.fillStyle='#536076';
+                for(let j=0;j<4;j++) x.fillRect(80,78+j*17,96,6);
+                x.fillStyle='#8491a2';x.fillRect(78,180,100,2);
+            }
+            x.restore();
+        }
+        const t=new THREE.CanvasTexture(c);
+        t.anisotropy=4;
+        texCache.plate=t;
+        return t;
+    }
+
     function hullCubesat() {
         const g = new THREE.Group(), W = 0.8, H = 2.4;
-        const cells = mat(0xffffff, 0.55, 0.3, {map: solarTex(2, 6), emissive: 0x0b2a70, emissiveIntensity: 0.3});
+        const cells = mat(0xffffff, 0.55, 0.3, {map: solarTex(2, 6), emissive: 0x0b2053, emissiveIntensity: 0.3});
+        const plate = mat(0xe4e9f1,0.37,0.49,{map:sidePlate()});
         const grey = mat(0xdfe6f2, 0.5, 0.45);
         const rail = mat(0x8f9db3, 0.9, 0.25);
-        add(g, box(W, H, W), [cells, cells, grey, grey, grey, grey]);               // грани: +x, -x, +y, -y, +z, -z
+        add(g, box(W, H, W), [cells, cells, grey, grey, plate, plate]);               // грани: +x, -x, +y, -y, +z, -z
         [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(s =>
             add(g, box(0.05, H + 0.02, 0.05), rail, s[0] * W / 2, 0, s[1] * W / 2));
         add(g, box(W + 0.04, 0.04, W + 0.04), rail, 0, H / 2 + 0.02, 0);
@@ -597,17 +649,35 @@
         return i;
     }
 
-    window.placeModule = function (uid, moduleId, mod, hint, snap) {
+    function mountGroup(mod){
+        const group=slotGroup(mod);
+        if(HULL.slots[group]?.length) return group;
+        return group==='rad' && HULL.slots.side ? 'side':'body';
+    }
+
+    window.freeMounts = (id,mod) => {
+        if(!HULL || id==='thermal')return [];
+        const group=mountGroup(mod), used=occupied(group);
+        const slots=HULL.slots[group];
+        const free=slots.filter((_,index)=>!used.has(index));
+        if(free.length)return free.map(s=>s.p.clone().addScaledVector(s.n,.024));
+        const next=pickSlot(group,slots,null,false),s=slots[next%slots.length];
+        return [s.p.clone().addScaledVector(s.n,Math.floor(next/slots.length)*.3+.024)];
+    };
+
+    window.placeModule = function (uid, moduleId, mod, hint, snap, preferred) {
         if (!HULL) return null;
         if (moduleId === 'thermal') return {mesh: thermalWrap()};
-        let group = slotGroup(mod);
-        if (!HULL.slots[group] || !HULL.slots[group].length) group = HULL.slots.side && group === 'rad' ? 'side' : 'body';
+        const group = mountGroup(mod);
         const list = HULL.slots[group];
-        const idx = pickSlot(group, list, hint, snap);
+        const idx = Number.isSafeInteger(preferred) && preferred>=0 && !occupied(group).has(preferred)
+            ? preferred : pickSlot(group, list, hint, snap);
         const s = list[idx % list.length], lap = Math.floor(idx / list.length);
         const mesh = buildModuleModel(moduleId, mod);
         mesh.quaternion.setFromUnitVectors(UP, s.n);
         mesh.position.copy(s.p).addScaledVector(s.n, lap * 0.3);
+        mesh.userData.slotIndex=idx;
+        mesh.userData.normal=s.n.clone();
         slotOf[uid] = {group, idx};
         return {mesh};
     };
@@ -620,6 +690,7 @@
         ensureScene();
         const h = type === 'cubesat' ? hullCubesat() : (type === 'spherical' ? hullSphere() : hullCylinder());
         h.group.name = 'satellite-body';
+        studioView.shade(h.group);
         satelliteGroup.add(h.group);
         HULL = {type, slots: h.slots, hs: h.hs, tilt: h.tilt, fit: h.fit || 1};
         satelliteGroup.rotation.set(0, 0.6, h.tilt);
@@ -655,7 +726,10 @@
         const ayT = ay * Math.cos(tilt) + ax * Math.sin(tilt);
         const tanV = Math.tan(camera.fov * D2R / 2), tanH = tanV * camera.aspect;
         const need = Math.max(ayT / tanV, rxz / tanH) + rxz;
-        fitDist = Math.min(26, Math.max(4.5, need * 1.15 * (HULL ? HULL.fit : 1)));
+        // Для CubeSat ограничиваем отдаление после раскрытия боковых панелей.
+        const framing = HULL?.type==='cubesat' && installedModules.includes('panel_small')
+            ? (camera.aspect>=1.25 ? .75 : .83) : HULL?.fit || 1;
+        fitDist = Math.min(26, Math.max(4.5, need * 1.15 * framing));
     };
 
     // Вызывается каждый кадр из animate(): плавно подводит камеру
@@ -667,6 +741,15 @@
         camera.lookAt(0, 0, 0);
     };
 
+
+    window.zoomAssembly = factor => {
+        userZoom = factor ? Math.min(1.8,Math.max(0.45,userZoom*factor)) : 1;
+    };
+    window.centerAssembly = () => {
+        satelliteGroup.rotation.set(0,0.6,HULL.tilt);
+        userZoom=1;
+        requestFit();
+    };
     function bindZoom() {
         if (zoomBound) return;
         const c = document.getElementById('satellite3d');

@@ -1,0 +1,172 @@
+/* Выбор корпуса */
+#typeScreen{
+ --rule:#2a384c;--muted:#a9b8cb;
+ position:fixed;inset-inline:0;display:flex;flex-direction:column;overflow:auto;z-index:1000;
+ padding:clamp(24px,5vh,68px) 5vw;background:radial-gradient(ellipse at 50% 24%,#132033 0%,#0b121e 65%,#090f19);
+ color:#f4f7fb;font:15px/1.45 Golos,Arial,sans-serif;scrollbar-color:#394961 transparent;scrollbar-width:thin
+}
+#typeScreen :is(h1,h2,h3,p,dl,dd){margin:0;padding:0;border:0;text-transform:none;color:inherit;letter-spacing:normal}
+#typeScreen button{cursor:pointer;touch-action:manipulation;font:inherit;color:inherit;border:0;background:none;padding:0}
+#typeScreen button:focus-visible{outline:2px solid #a9ccff;outline-offset:3px}
+#typeScreen svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.hull-page{width:min(100%,1224px);margin:auto;flex:none}
+.hull-heading{display:flex;align-items:end;justify-content:space-between;gap:18px;margin-bottom:clamp(22px,4vh,42px)}
+#typeScreen h1{font-size:clamp(32px,3vw,46px);line-height:1.14;letter-spacing:-.04em;font-weight:600}
+#typeScreen .hull-heading p{color:var(--muted);margin-top:11px;font-size:clamp(14px,1.14vw,17px)}
+#typeScreen #compareHulls{border:1px solid #39485e;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500;
+ white-space:nowrap;height:42px;padding:0 16px;border-radius:6px;color:#e3eaf5;background:#141e2d}
+#typeScreen #compareHulls:enabled:hover{background:#243349;border-color:#617b9d}
+#typeScreen #compareHulls:disabled{opacity:.55;cursor:default}
+#compareHulls svg{color:#b4c6df}
+.hull-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,1.7vw,26px)}
+#typeScreen .hull-card{
+ position:relative;display:flex;flex-direction:column;overflow:hidden;isolation:isolate;
+ background:#131d2b;border:1px solid var(--rule);border-radius:13px;
+ transition:border-color .18s,background .18s;box-shadow:0 10px 24px #02091321
+}
+.hull-art{
+ position:relative;overflow:hidden;display:grid;place-items:center;
+ height:clamp(190px,min(31vh,20vw),295px);
+ background:radial-gradient(ellipse at 50% 53%,#263b56 0,#16283f 41%,#0b1626 80%,#091423 100%);
+ border-bottom:1px solid #263549
+}
+.hull-art:before{
+ content:"";position:absolute;inset:0;opacity:.72;
+ background-image:url("hull-stars.svg");background-size:410px 274px
+}
+.hull-card:nth-child(2) .hull-art:before{background-position:30% 70%;transform:scaleX(-1)}
+.hull-card:nth-child(3) .hull-art:before{background-position:100% 20%;transform:scaleY(-1)}
+.hull-guide{position:absolute;height:84%;aspect-ratio:1;border:1px solid #b1d5fe24;border-radius:50%}
+.hull-guide:before,.hull-guide:after{content:"";position:absolute;inset:-9%;border-radius:50%}
+.hull-guide:before{background:repeating-conic-gradient(#bbdbff77 0 .45deg,transparent .45deg 6deg);mask:radial-gradient(closest-side,transparent 96%,black 96%)}
+.hull-guide:after{inset:-8%;background:repeating-conic-gradient(#c0d8f7aa 0 .55deg,transparent .55deg 90deg);mask:radial-gradient(closest-side,transparent 91%,black 91%)}
+.hull-art img{position:absolute;width:95%;height:88%;object-fit:contain;filter:drop-shadow(0 10px 9px #0005);transition:transform .35s ease}
+.hull-current{position:absolute;top:14px;left:14px;color:#90f3d9;background:#12332ffc;padding:5px 10px;border:1px solid #315952;font-size:12px;border-radius:5px;font-weight:550}
+.hull-body{padding:clamp(18px,1.85vw,28px);display:flex;flex-direction:column;flex:1}
+#typeScreen h2{font-size:clamp(24px,2vw,30px);letter-spacing:-.025em;font-weight:600;line-height:1.12}
+#typeScreen .hull-body p{margin:10px 0 20px;max-width:38ch;color:#b8c5d6}
+#typeScreen .hull-body dl{border-top:1px solid var(--rule);margin-top:auto;padding-top:16px;display:grid;gap:10px;font-size:14px}
+.hull-body dl div{display:flex;gap:6px;align-items:baseline;justify-content:space-between;color:var(--muted)}
+#typeScreen dd{font-weight:550;color:#f5f8fc;white-space:nowrap}
+#typeScreen .hull-body button{
+ display:flex;align-items:center;justify-content:space-between;height:46px;padding:0 16px;margin-top:24px;
+ font-size:15px;font-weight:550;border-radius:6px;background:#253349;border:1px solid #35465e;transition:background .18s,border-color .18s
+}
+.hull-body button:after{content:"";position:absolute;inset:0;z-index:1}
+#typeScreen .hull-card:is(:focus-within,.current-hull){border-color:#ee4152}
+#typeScreen .hull-card:is(:focus-within,.current-hull) .hull-body button{background:#e52539;border-color:#e52539}
+@media(hover:hover){
+ #typeScreen .hull-card:hover{border-color:#dc4354;background:#162030}
+ #typeScreen .hull-card:hover .hull-body button{background:#e52539;border-color:#e52539}
+ #typeScreen .hull-card:hover img{transform:scale(1.055)}
+}
+#compareDialog{
+ width:min(940px,94vw);max-width:94vw;max-height:88dvh;color:#f4f7fb;border:1px solid #35465d;
+ background:#111b2a;padding:clamp(16px,2.4vw,32px);border-radius:14px;font:inherit;box-shadow:0 20px 70px #0008
+}
+#compareDialog[open]{display:flex;flex-direction:column;gap:20px}
+#compareDialog::backdrop{background:#030912cb;backdrop-filter:blur(4px)}
+.compare-head{display:flex;align-items:center;justify-content:space-between;gap:14px}
+#typeScreen .compare-head button{display:grid;place-items:center;border:1px solid #35465d;border-radius:6px;width:36px;height:36px;flex:none}
+#compareFilters{display:flex;flex-wrap:wrap;gap:7px}
+#typeScreen #compareFilters button{padding:9px 14px;border:1px solid #35465d;color:#bdcbdc;border-radius:6px;font-size:14px}
+#typeScreen #compareFilters [aria-pressed=true]{color:white;background:#344663;border-color:#6484ad}
+#typeScreen :is(#compareFilters,.compare-head) button:hover{background:#2c3d56;color:white}
+#compareList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#typeScreen #compareList h3{font-size:18px;letter-spacing:-.02em;font-weight:600;padding:8px 0 12px}
+#compareList section div{min-height:60px;border-top:1px solid var(--rule);display:flex;align-items:center;gap:10px;font-size:14px}
+#compareList img{height:44px;width:44px;object-fit:contain;flex:none}
+@media(max-height:760px) and (min-width:861px){
+ #typeScreen{padding-block:22px}
+ #typeScreen h1{font-size:34px}
+ #typeScreen .hull-heading p{margin-top:6px}
+ .hull-heading{margin-bottom:20px}
+ .hull-art{height:clamp(144px,29vh,220px)}
+ .hull-body{padding:18px 20px}
+ #typeScreen .hull-body p{margin:7px 0 14px;font-size:14px}
+ #typeScreen .hull-body dl{gap:7px;padding-top:12px}
+ #typeScreen .hull-body button{margin-top:16px;height:43px}
+}
+@media(max-height:690px) and (min-width:861px){
+ #typeScreen{padding-block:14px}
+ .hull-heading{margin-bottom:15px}
+ .hull-art{height:clamp(125px,calc(46vh - 118px),195px)}
+ #typeScreen .hull-body dl{gap:6px;padding-top:10px}
+ #typeScreen .hull-body button{margin-top:14px}
+}
+@media(max-width:1110px){
+ #typeScreen{padding-inline:3vw;font-size:14px}
+ .hull-body{padding:16px}
+ #typeScreen .hull-body dl{font-size:13px}
+}
+@media(max-width:860px){
+ #typeScreen{padding:16px 4vw}
+ .hull-page{max-width:680px}
+ .hull-grid{grid-template-columns:1fr}
+ .hull-heading{align-items:center}
+ #typeScreen .hull-card{display:grid;grid-template-columns:36% 1fr}
+ .hull-art{height:100%;border:0}
+ .hull-guide{height:auto;width:80%}
+ .hull-art img{width:100%}
+ #typeScreen .hull-body p{margin:6px 0 12px}
+ #typeScreen .hull-body dl{gap:5px;padding-top:10px}
+ #typeScreen .hull-body button{margin-top:12px;height:42px;font-size:14px}
+}
+@media(max-width:760px) and (orientation:portrait){
+ .mission.choosing-hull{height:55px;display:flex;justify-content:center}
+ .mission.choosing-hull nav{height:100%}
+ .mission.choosing-hull ~ #typeScreen{top:55px;height:calc(100dvh - 55px)}
+}
+@media(max-width:680px){
+ #typeScreen{padding:24px 16px}
+ .hull-heading{display:block;margin-bottom:16px}
+ #typeScreen h1{font-size:29px}
+ #typeScreen .hull-heading p{margin-top:7px}
+ #typeScreen #compareHulls{margin-top:12px;font-size:13px;height:37px;padding:0 11px;gap:8px}
+ #compareHulls svg{width:17px}
+ #typeScreen .hull-card{display:block}
+ #typeScreen .hull-body{display:grid;grid-template-columns:minmax(0,1fr) 38%;padding:16px}
+ .hull-art{position:absolute;right:0;top:0;width:38%;height:112px;background:radial-gradient(ellipse,#243950,transparent 72%)}
+ .hull-art img{width:94%;height:90%}
+ .hull-guide{width:73%;max-width:90px}
+ #typeScreen .hull-body h2{font-size:22px}
+ #typeScreen .hull-body p{grid-column:1;align-self:start;margin-bottom:14px;font-size:13px}
+ #typeScreen .hull-body dl,#typeScreen .hull-body button{grid-column:1/-1}
+ .hull-current{top:auto;bottom:3px;left:auto;font-size:11px;padding:2px 6px;max-width:100%;text-align:center}
+ .hull-card.current-hull .hull-art img{height:72%;top:3px}
+ .hull-card.current-hull .hull-body p{min-height:58px}
+ #compareDialog[open]{gap:12px}
+ #typeScreen #compareTitle{font-size:21px}
+ #compareList{grid-template-columns:1fr;gap:8px}
+ #compareList section div{min-height:48px}
+ #compareList img{height:38px;width:38px}
+ #compareFilters{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+ #typeScreen #compareFilters button{padding:8px 2px;font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){
+ #typeScreen .hull-card,#typeScreen .hull-art img,#typeScreen .hull-body button{transition:none}
+ #typeScreen .hull-card:hover img{transform:none}
+}
+@media(max-height:500px){
+ #compareDialog{padding:14px 18px;max-height:95dvh}
+ #compareDialog[open]{gap:10px}
+ #typeScreen #compareFilters button{padding-block:6px}
+ #typeScreen #compareTitle{font-size:21px}
+ #compareList section div{min-height:44px}
+ #compareList img{height:34px;width:34px}
+}
+@media(min-width:681px) and (max-width:860px) and (max-height:500px){
+ #typeScreen{padding-block:14px}
+ .hull-heading{margin-bottom:14px}
+ #typeScreen .hull-heading p{display:none}
+ #typeScreen h1{font-size:26px}
+ .hull-art{min-height:0}
+}
+@media(min-width:500px) and (max-width:680px){
+ #typeScreen .hull-body{grid-template-columns:minmax(0,1fr) 36%}
+ .hull-art{width:36%;height:100px}
+ #typeScreen .hull-body p{min-height:48px}
+}
+@media(max-width:360px){
+ .hull-current{font-size:10px;padding-inline:3px}
+}

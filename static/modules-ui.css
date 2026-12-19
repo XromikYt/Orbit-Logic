@@ -1,0 +1,63 @@
+#mainScreen .history{position:absolute;top:5%;right:calc(4% + 50px);display:flex;gap:4px}
+#mainScreen .history button,#mainScreen #draftControls button{
+ display:grid;place-items:center;background:#182231e8;border:1px solid #ffffff25;border-radius:6px;color:#e5edf9;height:40px;width:40px
+}
+#mainScreen :is(.history,#draftControls) button:disabled{color:#758396;background:#101926b5;border-color:#94afcd22;cursor:default}
+#mainScreen :is(.history,#draftControls) button:enabled:hover{background:#304058}
+#draftControls{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:16px}
+#mainScreen #draftControls button{width:100%;font-size:14px;font-weight:550}
+#draftControls small{grid-column:1/-1;font-size:12px;color:#aab8ca}
+#mainScreen .component:is(:hover,.picked,:focus-within){border-color:#6ebbc8;background:#1a303d}
+#satellite3d.over-part{cursor:pointer}
+#mountTarget{position:absolute;pointer-events:none;width:29px;height:29px;border:2px solid #80ffde;
+ transform:translate(-50%,-50%);border-radius:100%;box-shadow:0 0 16px #71ffdc96}
+.studio.placing .hint{color:#83ffdf}
+#partTip,#partNotice,#partDock{position:absolute;z-index:2;background:#111b2af7;border:1px solid #34455d;
+ color:#f1f5fa;box-shadow:0 6px 20px #0004;border-radius:8px;font-size:13px}
+#partTip,#partNotice{pointer-events:none;padding:7px 12px;max-width:90%;text-align:center}
+#partNotice:empty,.studio:has(#partNotice:not(:empty)) .hint,.studio.has-part .hint{display:none}
+#partNotice,#partDock{bottom:3.4%;left:50%;transform:translateX(-50%);width:max-content}
+#partDock:not([hidden]){display:flex;align-items:center;gap:8px;max-width:calc(100% - 32px);padding:8px 7px 8px 12px;border-radius:11px}
+#mainScreen #partDetails{display:flex;align-items:center;gap:12px;text-align:left;min-width:0}
+#partDetails img{width:46px;height:46px;object-fit:contain}
+#partDetails span{display:grid;min-width:0;gap:3px}
+#partDetails strong{font-size:15px;font-weight:600;line-height:1.2}
+#partDetails small{font-size:12px;color:#aebfd2}
+#partDetails svg{flex:none;color:#b1ccdf;margin-right:6px}
+#mainScreen #partDetails:hover :is(strong,svg){color:#90dfec}
+#mainScreen #takeOff{color:#ff979e;background:#ff606116;border-radius:6px;padding:0 14px;min-height:38px;font-weight:550;font-size:14px}
+#mainScreen #takeOff:hover{background:#fe5e6533}
+#mainScreen #closePart{display:grid;place-items:center;color:#adbbce;height:38px;min-width:30px}
+#mainScreen #closePart:hover{color:white}
+@container(max-width:670px){
+ .studio.has-part #axisView,.studio:has(#partNotice:not(:empty)) #axisView{visibility:hidden}
+}
+@container(max-width:540px){
+ #mainScreen .history{top:12px;right:60px}
+ #partDock:not([hidden]){padding:6px 4px 6px 9px;gap:4px;max-width:calc(100% - 16px)}
+ #partDetails img{width:34px;height:34px}
+ #partDetails strong{font-size:13px}
+ #mainScreen #partDetails{gap:7px}
+ #mainScreen #takeOff{padding:0 10px}
+ #partDetails small{font-size:11px}
+}
+@container(max-height:335px){
+ #mainScreen .history button{width:36px;height:36px}
+ #partDock,#partNotice{bottom:6px}
+ #partDock:not([hidden]){max-width:calc(100% - 72px);left:calc(50% - 24px);padding-block:4px}
+ .studio.has-part #axisView{visibility:hidden}
+}
+@container(min-height:320px) and (max-height:335px){
+ #partDock:not([hidden]){left:50%;max-width:calc(100% - 16px)}
+}
+@container(max-height:265px){
+ #mainScreen .history{top:8px}
+}
+@container(max-width:360px){
+ #partDetails img{display:none}
+ .caption small{font-size:8px}
+}
+@container(max-height:218px){
+ #partDock:not([hidden]){max-width:calc(100% - 194px);left:6px;transform:none}
+ #partDetails img{display:none}
+}

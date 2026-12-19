@@ -140,6 +140,7 @@
     function showWhole(reset) {
         const leaving = reset || current !== null;
         current = null;
+        byId('toCarrier').disabled=true;
         incTarget = null;
         setPanel(false);
         markDock(null);
@@ -153,6 +154,7 @@
     function openEarth() {
         const leaving = current !== null;
         current = null;
+        byId('toCarrier').disabled=true;
         incTarget = null;
         const orbitKm = orbitPresets[selectedOrbit].height / 1000;
         const head = el('div');
@@ -193,6 +195,7 @@
         const c = cosmo(id);
         if (!c) return;
         current = id;
+        byId('toCarrier').disabled=false;
         incTarget = selectedOrbit === 'LEO' ? c.lat : null;       // начинаем с самого малого прямого наклонения: пуск ровно на восток
         setText('gsTitle', `Космодром ${c.name}`);
         setText('gsSub', `${c.country} · ${c.place}`);
@@ -232,12 +235,9 @@
             rockets.append(row);
         });
 
-        const go = el('button', 'gs-go', 'Место взлёта →');
-        go.type = 'button';
-        go.onclick = () => goToLaunchSite(id);
 
         byId('gsPanelBody').replaceChildren(...[art, calc, el('h3', 'gs-sub', 'О космодроме'), facts, src, el('h3', 'gs-sub', 'Отсюда летают'), rockets].filter(Boolean));
-        byId('gsPanelFoot').replaceChildren(go);                                     // кнопка видна всегда, не надо листать
+
         renderCalc(id);
     }
 
@@ -322,6 +322,7 @@
 
     // ---------- переходы ----------
     function open(siteId) {
+        missionNav.enter(3);
         const screen = document.getElementById('globeScreen');
         document.getElementById('orbitScreen').style.display = 'none';
         document.getElementById('carrierScreen').style.display = 'none';
@@ -405,10 +406,10 @@
     }
 
     function backToOrbit() {
+        missionNav.enter(2);
         close();
-        selectedSite = null;
         document.getElementById('orbitScreen').style.display = 'flex';
     }
 
-    window.Cosmo = {open, close, backToOrbit, preloadPhotos, showAll: () => showWhole(), openSite, openEarth, launchMath, speedAt, rotationAt, equatorSpeed: V_EQ};
+    window.Cosmo = {confirmSite:()=>{if(current) goToLaunchSite(current)},open, close, backToOrbit, preloadPhotos, showAll: () => showWhole(), openSite, openEarth, launchMath, speedAt, rotationAt, equatorSpeed: V_EQ};
 })();

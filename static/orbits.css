@@ -1,0 +1,239 @@
+#orbitScreen{
+ --cyan:#8edfff;--ice:#dff5ff;--muted:#a9c2d8;--line:#42668791;
+ position:fixed;inset-inline:0;padding:0;z-index:1000;overflow:auto;flex-direction:column;
+ color:#f2faff;font:15px/1.4 Golos,Arial,sans-serif;
+ background:#030812;scrollbar-color:#394961 transparent;scrollbar-width:thin;isolation:isolate
+}
+#orbitScreen::before{
+ content:"";position:absolute;inset:0;z-index:-1;
+ background:linear-gradient(90deg,transparent 45%,#02091580 100%),linear-gradient(180deg,#040b17ad,transparent 24%,transparent 72%,#010610c9),url(img/earth/sky.webp) center/cover
+}
+#orbitScreen [data-orbit=LEO]{--track:#5af9df}
+#orbitScreen [data-orbit=MEO]{--track:#81c3ff}
+#orbitScreen [data-orbit=GEO]{--track:#ffbd62}
+#orbitScreen :is(h1,dl,dd){margin:0;padding:0}
+#orbitScreen button{font:inherit;color:inherit;cursor:pointer;background:none;padding:0;border:0;touch-action:manipulation}
+#orbitScreen button:focus-visible{outline:2px solid #e6f9ff;outline-offset:3px}
+#orbitScreen button svg{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;width:20px;height:20px}
+.flight-page{
+ margin:auto;flex:none;width:min(100%,1830px);padding:clamp(20px,4vh,58px) 4vw;
+ display:flex;flex-direction:column;min-height:min(calc(100dvh - var(--mission-h)),1050px)
+}
+.flight-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:12px}
+#orbitScreen #orbitTitle{position:relative;font-size:clamp(27px,2.4vw,47px);font-weight:550;line-height:1.18;
+ text-transform:uppercase;letter-spacing:.052em;color:#e3f7ff;text-shadow:0 0 22px #51baff60;padding-left:28px}
+#orbitTitle:before{content:'';position:absolute;inset:11% auto 11% 1px;width:5px;transform:skewX(-19deg);background:#a9ebff;box-shadow:8px 0 #439ad7,0 0 14px #2faaff}
+#flightHull{display:flex;align-items:center;gap:14px;color:#c5e0f4;font-size:16px;font-weight:500;letter-spacing:.015em}
+#flightHull img{width:76px;height:51px;object-fit:contain;filter:drop-shadow(0 0 12px #4998d45c)}
+.flight-layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(400px,32vw,540px);gap:2.5vw;flex:1}
+.flight-panel{display:flex;flex-direction:column}
+#trajectory{position:relative;flex:1;min-height:clamp(375px,35vw,605px)}
+#orbitDiagram{position:absolute;width:110%;height:100%;left:-5%;top:0;overflow:visible}
+#orbitEarth{cursor:grab;touch-action:none}
+#orbitEarth.spinning{cursor:grabbing}
+#orbitEarth circle:first-child,.limb-flare{pointer-events:none}
+#mapPlanet{border-radius:50%;touch-action:none;display:block}
+.limb-flare{mix-blend-mode:screen}
+.flight-path{stroke:var(--track);fill:none}
+.orbit-stroke,.orbit-light{pointer-events:none;stroke-width:1.4;opacity:.76}
+.orbit-light{stroke-width:5;opacity:.07}
+.orbit-hit{stroke:transparent;stroke-width:17;pointer-events:stroke}
+.orbit-point{fill:var(--track);pointer-events:none;filter:drop-shadow(0 0 4px var(--track))}
+#orbitDiagram :is(.orbit-tag,.flight-path):not(.locked-track){cursor:pointer;touch-action:manipulation}
+.orbit-tag{color:var(--track);font-size:15px;font-weight:650;letter-spacing:.065em}
+.tag-hit{fill:transparent}
+.tag-lock,.tag-plate,.lead{fill:#041021e8;stroke:currentColor;stroke-width:1}
+.lead{fill:none;stroke-width:1.25}
+.tag-core{fill:currentColor;filter:drop-shadow(0 0 4px currentColor)}
+.orbit-tag text{fill:currentColor}
+#orbitDiagram .locked-track{cursor:default;--track:#859ebd}
+.orbit-point.locked-track,.locked-track .orbit-light{display:none}
+.locked-track .orbit-stroke{opacity:.57;stroke-dasharray:4 6}
+:is(.pointed,.active-track) .orbit-stroke{stroke-width:2.6;opacity:1}
+:is(.pointed,.active-track) .orbit-light{stroke-width:7;opacity:.25}
+:is(.pointed,.active-track) .tag-plate{fill:currentColor;filter:drop-shadow(0 0 6px currentColor)}
+:is(.pointed,.active-track) text{fill:#081423}
+.active-track .tag-lock{stroke-width:2.5}
+.scale-choice,#orbitScreen #orbitPause{display:flex;position:absolute;top:15px;z-index:1;background:#061324d9;border:1px solid #5485a899;color:#bdd2e5;border-radius:4px}
+.scale-choice{left:0;padding:3px}
+#orbitScreen .scale-choice button{padding:6px 13px;border-radius:2px;font-size:13px;font-weight:500}
+#orbitScreen .scale-choice [aria-pressed=true]{color:white;background:linear-gradient(#25577c,#143855);box-shadow:inset 0 0 0 1px #509fd7}
+#orbitScreen .scale-choice button:hover{color:white}
+#orbitScreen #orbitPause{top:auto;bottom:18px;left:0;width:38px;height:38px;align-items:center;justify-content:center}
+#orbitScreen #orbitPause:hover{color:white;background:#193852}
+#orbitPause[data-paused=true] .stop-move,#orbitPause[data-paused=false] .start-move{display:none}
+#orbitPause .stop-move{stroke-width:3}
+.time-note{position:absolute;bottom:28px;left:50px;color:#bed3e5;font-size:13px;text-shadow:0 1px 5px #000;pointer-events:none}
+#selectedOrbitInfo{
+ position:relative;padding:17px 24px 21px;border:1px solid #47769c96;
+ background:linear-gradient(105deg,#0b223cee,#05101dd9);box-shadow:inset 0 0 18px #3a98dd14;
+ clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,0 100%)
+}
+#selectedOrbitInfo:after{content:'';position:absolute;width:18%;height:2px;background:#a0e9ff;box-shadow:0 0 12px #27bfff;top:0;left:0}
+.forecast-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+#forecastLabel{font-size:16px;font-weight:600;letter-spacing:.045em;text-transform:uppercase;color:#bce9ff}
+#orbitScreen #reviewOrbit{color:var(--cyan);font-size:14px;display:flex;align-items:center;gap:8px;font-weight:500}
+#orbitScreen #reviewOrbit svg{width:17px}
+#orbitScreen #reviewOrbit:hover{color:white}
+#selectedOrbitInfo dl,.track-data{display:grid;grid-template-columns:1fr 1fr .95fr;font-variant-numeric:tabular-nums}
+#selectedOrbitInfo dt,.track-data small{display:block;color:var(--muted);font-size:14px;font-weight:400}
+#orbitScreen #selectedOrbitInfo dd{font-size:clamp(18px,1.52vw,24px);font-weight:550;margin-top:3px;letter-spacing:-.02em}
+#selectedOrbitInfo dl div+div{padding-left:12%;border-left:1px solid var(--line)}
+#flightPower,.track-state.all-met{color:#73efcf}
+#selectedOrbitInfo .bad{color:#ff979c}
+#orbitChoices{display:grid;grid-template-rows:repeat(3,1fr);gap:clamp(12px,2vh,22px);align-self:center;width:100%;padding-block:26px}
+#orbitChoices .orbit-card{
+ --edge:#436887;--glass:#071425f0;
+ display:flex;flex-direction:column;justify-content:space-between;gap:clamp(14px,2vh,23px);width:100%;text-align:left;
+ border-radius:0;box-shadow:none;padding:clamp(18px,1.5vw,26px) clamp(18px,1.65vw,28px);
+ position:relative;isolation:isolate;transform:none;
+ clip-path:polygon(0 0,calc(100% - 17px) 0,100% 17px,100% 100%,17px 100%,0 calc(100% - 17px));
+ background:linear-gradient(105deg,var(--track),var(--edge) 18%,var(--edge) 82%,#7ba3c4);
+ transition:background .16s
+}
+#orbitChoices .orbit-card:before{content:'';position:absolute;z-index:-1;inset:1px;clip-path:inherit;
+ background:linear-gradient(105deg,#112942,#081626 38%,#0b1c2f);box-shadow:inset 0 0 28px #34679a26}
+#orbitChoices .orbit-card:after{position:absolute;left:1px;top:13%;height:32%;width:3px;content:'';background:var(--track);box-shadow:0 0 11px var(--track)}
+#orbitChoices .orbit-card:is(.pointed,.selected,:focus-visible):enabled{--edge:var(--track)}
+#orbitChoices .orbit-card:is(.pointed,.selected,:focus-visible):enabled:before{
+ background:linear-gradient(105deg,color-mix(in srgb,var(--track) 23%,#05142b),#0b2138 51%,#0a1a2e);
+ box-shadow:inset 0 0 28px color-mix(in srgb,var(--track) 22%,transparent)
+}
+#orbitChoices .orbit-card.selected:after{height:74%}
+.track-title,.track-foot{display:flex;align-items:center;gap:12px}
+.track-title{font-size:clamp(16px,1.28vw,21px);font-weight:550;letter-spacing:-.02em}
+.track-title b{font-size:1.22em;letter-spacing:.02em;color:var(--track);font-weight:600;text-shadow:0 0 13px color-mix(in srgb,var(--track) 38%,transparent)}
+.track-title i,.track-lock{margin-left:auto;flex:none}
+.track-title i{height:17px;width:17px;border:1.5px solid #6b90ae;transform:rotate(45deg);display:grid;place-items:center;margin-right:4px}
+.selected .track-title i{border-color:var(--track)}
+.selected .track-title i:before{content:'';height:9px;width:9px;background:var(--track);box-shadow:0 0 11px var(--track)}
+.track-data strong{display:block;font-weight:550;font-size:clamp(16px,1.3vw,20px);margin-top:3px;white-space:nowrap;letter-spacing:-.02em}
+.track-foot{color:var(--muted);justify-content:space-between;font-size:13px;border-top:1px solid var(--line);padding-top:12px}
+.track-state{color:#ffcb86;font-weight:500;white-space:nowrap}
+#orbitChoices .orbit-card:disabled{background:#32435a;cursor:default;color:#9eb0ca;--track:#9eb0ca}
+#orbitChoices .orbit-card:disabled:before{background:#091424}
+.orbit-card:disabled .track-state{color:#becadd;white-space:normal;text-align:right}
+.orbit-card:enabled .track-lock,.orbit-card:disabled .track-title i{display:none}
+@media(min-width:881px) and (max-width:1120px){
+ .flight-page{padding-inline:3vw}
+ .flight-layout{grid-template-columns:1.25fr 1fr}
+ .track-foot{font-size:12px;gap:5px}
+ #selectedOrbitInfo{padding-inline:14px}
+ #selectedOrbitInfo dt,.track-data small{font-size:12px}
+ #selectedOrbitInfo dl div+div{padding-left:7%}
+}
+@media(min-width:881px) and (max-height:785px){
+ .flight-page{padding-block:17px}
+ .flight-heading{margin-bottom:5px}
+ #trajectory{min-height:clamp(300px,47vh,375px)}
+ #orbitChoices{gap:12px;padding-block:12px}
+ #orbitChoices .orbit-card{padding:15px 20px;gap:11px}
+ .track-foot{padding-top:8px}
+ #selectedOrbitInfo{padding-block:13px}
+ .forecast-head{margin-bottom:9px}
+}
+@media(min-width:881px) and (max-height:690px){
+ .flight-page{padding-block:12px}
+ #orbitScreen #orbitTitle{font-size:28px}
+ #orbitChoices .orbit-card{padding-block:12px;gap:8px}
+ .track-title,.track-data strong{font-size:16px}
+ #orbitScreen #selectedOrbitInfo dd{font-size:18px}
+ #flightHull img{height:42px}
+ .scale-choice{top:8px}
+}
+@media(max-width:880px){
+ .flight-page{padding:22px 4vw;width:min(100%,740px);min-height:auto}
+ .flight-layout{grid-template-columns:1fr;gap:14px}
+ #trajectory{min-height:0;aspect-ratio:1.55;flex:auto}
+ #orbitChoices{gap:10px;padding-block:0}
+ #orbitChoices .orbit-card{padding:14px 18px;gap:9px}
+ .track-foot{padding-top:8px}
+ #selectedOrbitInfo{padding:14px 20px 16px}
+ .forecast-head{margin-bottom:8px}
+}
+@media(max-width:640px){
+ .flight-page{padding:11px 14px}
+ #orbitScreen #orbitTitle{font-size:18px;padding-left:17px;letter-spacing:.025em}
+ #orbitTitle:before{width:3px;box-shadow:5px 0 #439ad7}
+ .flight-heading{margin-bottom:3px;flex-wrap:wrap;gap:6px}
+ #flightHull{font-size:12px;gap:6px}
+ #flightHull img{display:none}
+ #trajectory{aspect-ratio:1.43;overflow:visible}
+ #orbitDiagram{top:12px;height:calc(100% - 16px);width:106%;left:-3%}
+ .scale-choice{top:8px;left:0;padding:2px}
+ #orbitScreen .scale-choice button{font-size:11px;padding:5px 9px}
+ #orbitScreen #orbitPause{width:32px;height:32px;left:0;bottom:7px}
+ .time-note{font-size:10px;bottom:15px;left:39px}
+ #selectedOrbitInfo{padding:9px 13px 12px}
+ #forecastLabel{font-size:13px}
+ #orbitScreen #reviewOrbit{font-size:13px;gap:5px;min-height:30px}
+ .forecast-head{margin-bottom:5px}
+ #orbitScreen #selectedOrbitInfo dd,.track-data strong{font-size:15px;margin-top:2px}
+ #selectedOrbitInfo dt,.track-data small{font-size:11px}
+ #selectedOrbitInfo dl div+div{padding-left:8%}
+ #selectedOrbitInfo dl{grid-template-columns:1fr 1fr 1fr}
+ #orbitChoices .orbit-card{padding:10px 13px;gap:6px}
+ .track-title{gap:9px;font-size:15px}
+ .track-title i{width:14px;height:14px}
+ .track-foot{font-size:11px;gap:5px;padding-top:6px}
+ .track-foot .track-state{white-space:normal;text-align:right}
+ .track-data small{position:absolute;height:1px;width:1px;overflow:hidden;clip-path:inset(50%)}
+ #orbitScreen .track-data{display:flex;align-items:center;gap:8px}
+ .track-data span{display:flex;align-items:center;gap:8px}
+ .track-data span+span:before{content:"·";color:#8396b2}
+ .track-data strong{font-size:14px;color:#d4deed;margin:0}
+ #orbitChoices .orbit-card:disabled .track-data strong{color:inherit}
+ #orbitScreen #orbitChoices .orbit-card:disabled .track-foot span:first-child{display:none}
+}
+@media(max-width:375px){
+ .flight-page{padding-inline:9px}
+ #selectedOrbitInfo{padding-inline:9px}
+ #selectedOrbitInfo dl div+div{padding-left:5%}
+ #forecastLabel,#orbitScreen #reviewOrbit{font-size:12px;white-space:nowrap;letter-spacing:0}
+ #orbitScreen #orbitTitle{font-size:16px}
+ .forecast-head{gap:4px}
+ #flightHull{font-size:11px}
+ #selectedOrbitInfo dt,.track-data small{font-size:10px}
+ #orbitScreen #selectedOrbitInfo dd,.track-data strong,.track-title{font-size:14px}
+ #orbitChoices .orbit-card{padding-inline:10px}
+ .track-title{gap:6px}
+}
+@media(prefers-reduced-motion:reduce){#orbitChoices .orbit-card{transition:none}}
+.tag-pulse{fill:none;stroke:currentColor;opacity:0;pointer-events:none}
+#orbitEarth foreignObject{clip-path:circle(50%)}
+#orbitScreen .orbit-tag{user-select:none}
+@media(prefers-reduced-motion:no-preference){
+ .active-track .tag-pulse{animation:targetPulse 2.4s ease-out infinite}
+ .orbit-stroke,.orbit-light,.tag-plate{transition:stroke-width .22s,opacity .22s,fill .18s}
+ .orbit-card.selected .track-title i:before{animation:orbitConfirm .38s ease-out}
+ #trajectory{animation:orbitApproach .85s cubic-bezier(.15,.7,.25,1)}
+}
+@keyframes targetPulse{0%{opacity:.95;transform:scale(.92)}65%,100%{opacity:0;transform:scale(2.15)}}
+@keyframes orbitConfirm{0%{transform:scale(.2)}70%{transform:scale(1.3)}100%{transform:scale(1)}}
+@keyframes orbitApproach{from{opacity:.25;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+@media(min-width:660px) and (max-width:880px) and (max-height:510px){
+ .flight-page{width:100%;padding:7px 15px}
+ .flight-layout{grid-template-columns:1.2fr 1fr}
+ .flight-heading{margin:0 0 6px}
+ #orbitScreen #orbitTitle{font-size:19px}
+ #flightHull{font-size:13px}
+ #flightHull img{height:26px}
+ #trajectory{aspect-ratio:auto;min-height:196px}
+ #orbitChoices{gap:8px}
+ #orbitChoices .orbit-card{padding:7px 13px;gap:6px}
+ .track-title{font-size:14px;gap:9px}
+ .track-title i{width:14px;height:14px}
+ .track-data strong{font-size:13px;margin:0}
+ .track-data small{position:absolute;height:1px;width:1px;overflow:hidden;clip-path:inset(50%)}
+ .track-foot{padding-top:5px;font-size:11px;gap:4px}
+ .scale-choice{top:0;padding:2px}
+ #orbitScreen .scale-choice button{font-size:11px;padding:4px 8px}
+ #orbitScreen #orbitPause{width:30px;height:30px;bottom:6px}
+ .time-note{left:36px;font-size:10px;bottom:12px}
+ #selectedOrbitInfo{padding:7px 12px}
+ #forecastLabel,#orbitScreen #reviewOrbit{font-size:12px}
+ #selectedOrbitInfo dt{font-size:11px}
+ #orbitScreen #selectedOrbitInfo dd{font-size:14px;margin:0}
+ #selectedOrbitInfo dl div+div{padding-left:5%}
+ .forecast-head{margin-bottom:4px}
+}

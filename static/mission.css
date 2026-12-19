@@ -1,0 +1,91 @@
+:root{--mission-h:76px}
+#typeScreen,#orbitScreen,#globeScreen,#carrierScreen,#launchScreen{
+    top:var(--mission-h);height:calc(100dvh - var(--mission-h))
+}
+#typeScreen .current-hull{border-color:#ef3443}
+#gsTop>span:first-child{pointer-events:none}
+#gsPanelFoot:empty{display:none}
+#launchScene{top:var(--mission-h);height:calc(100dvh - var(--mission-h))}
+.mission{
+    --red:#ef3443;--green:#73dcbc;
+    position:fixed;inset:0 0 auto;z-index:3000;height:var(--mission-h);
+    display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
+    padding:0 clamp(16px,1.9vw,38px);gap:16px;
+    background:#101722;color:#f5f7fb;border-bottom:1px solid #29323f;
+    font:500 14px/1.2 Golos,Arial,sans-serif
+}
+.mission [hidden]{display:none!important}
+.mission button{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font:inherit;color:inherit;background:none;border:0;padding:0;touch-action:manipulation}
+.mission button:disabled{cursor:default}
+.mission button:focus-visible{outline:2px solid #a9ccff;outline-offset:-2px}
+.mission svg{height:20px;width:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.mission .identity{display:flex;align-items:center;gap:16px}
+#missionBack{width:38px;height:38px;border:1px solid #354154;border-radius:6px;color:#dbe3ee}
+#missionBack svg{transform:rotate(180deg)}
+#missionBack:hover:enabled{background:#263244;color:white}
+#missionBack:disabled{opacity:.4}
+.mission nav{height:100%;outline:none}
+#route{display:flex;align-items:center;padding:0;list-style:none;margin:0;height:100%}
+#route li{display:flex;align-items:center;height:100%}
+#route li+li:before{content:'';display:block;width:clamp(12px,1.65vw,36px);height:1px;background:#354154;margin:0 clamp(6px,.8vw,16px)}
+#route button{gap:8px;position:relative;height:100%;color:#96a4b9;white-space:nowrap}
+#route .step-index{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1px solid #435063;font-size:12px}
+#route .step-index b{font-weight:550}
+#route .step-index svg{display:none;width:15px;height:15px;stroke-width:2.5}
+#route .passed .step-index{background:#193734;color:var(--green);border-color:#2b574e}
+#route .passed svg{display:block}
+#route .passed b{display:none}
+#route .passed{color:#dbe4f3}
+#route .passed:enabled:hover .step-label{color:white;text-decoration:underline;text-underline-offset:5px}
+#route [aria-current]{color:white;font-weight:600}
+#route [aria-current] .step-index{background:#e52539;border-color:#e52539}
+#route [aria-current]:after{content:'';position:absolute;bottom:-1px;left:0;right:0;height:3px;background:var(--red)}
+.mission-action{justify-self:end;white-space:nowrap}
+#missionStatus{color:#bac6d6;font-size:14px}
+.mission .advance{font-weight:600;gap:14px;padding:0 16px;height:42px;border-radius:5px;background:#e52539}
+.mission .advance:enabled:hover{background:#fc3548}
+.mission .advance:disabled{background:#2b3647;color:#bdc9d8}
+@media(max-width:1250px){
+ .mission{font-size:13px;gap:10px;padding-inline:16px}
+ .mission .identity{gap:10px}
+ #route li+li:before{width:12px;margin:0 6px}
+ #route button{gap:6px}
+ .mission .advance{gap:8px;padding-inline:12px}
+}
+@media(max-width:1060px){
+ .mission{justify-content:space-between}
+ #route button{padding-inline:7px;min-width:40px}
+ #route li+li:before{margin:0;width:clamp(8px,2vw,24px)}
+ #route button:not([aria-current]) .step-label{display:none}
+}
+@media(max-width:760px){
+ :root{--mission-h:104px}
+ .mission{display:grid;grid-template-columns:auto 1fr;grid-template-rows:55px 1fr;gap:0;padding-inline:14px}
+ .mission nav{grid-row:2;grid-column:1/-1}
+ #route{justify-content:center}
+ #route li+li:before{width:clamp(4px,calc((100vw - 375px)/5),39px)}
+ #route button{min-width:0;padding-inline:clamp(6px,2vw,11px)}
+ #route [aria-current]:after{left:6px;right:6px}
+ .mission .advance{height:38px;gap:7px;padding:0 11px}
+ #missionStatus{font-size:12px}
+ #missionBack{width:36px;height:36px}
+}
+@media(max-width:380px){
+ .mission{padding-inline:8px;font-size:12px}
+ .mission .identity{gap:7px}
+ .mission .advance{padding:0 8px;gap:4px}
+ #route button{padding-inline:5px}
+ #route li+li:before{width:2px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ :root{--mission-h:56px}
+ .mission{display:flex;padding-inline:10px}
+ #route button{padding-inline:5px}
+ #route li+li:before{width:4px}
+}
+@media(max-height:500px) and (orientation:landscape) and (max-width:570px){
+ #route .step-label{display:none}
+ .mission .advance svg{display:none}
+ #missionStatus{font-size:11px}
+}
+@media(min-width:761px) and (max-height:500px) and (orientation:landscape){.mission{display:grid}}

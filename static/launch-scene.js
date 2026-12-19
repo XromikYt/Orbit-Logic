@@ -1,7 +1,7 @@
 // ====================================================================
 //  ORBIT LOGIC — launch-scene.js
-//  Анимация запуска на <canvas id="launchScene">: Земля, взлёт ракеты
-//  с гравитационным разворотом, отделение ступени, выход на орбиту.
+//  Анимация запуска на <canvas id="launchScene">: Земля, траектория
+//  и выход на орбиту.
 //  Итог анимации зависит от ответа сервера:
 //    успех        — спутник раскрывается и остаётся кружить на орбите
 //                   (сцена продолжает работать фоном под экраном результата);
@@ -74,6 +74,10 @@ const LaunchScene = (() => {
     function resize() {
         if (!canvas) return;
         dpr = Math.min(window.devicePixelRatio || 1, 2);
+        // Координаты следа в отчёте относятся к прежнему размеру окна.
+        if (st && canvas.parentElement.id === 'orbitWindow' && (W !== canvas.clientWidth || H !== canvas.clientHeight)) {
+            st.trail.length = 0;
+        }
         W = canvas.clientWidth; H = canvas.clientHeight;
         canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -95,41 +99,32 @@ const LaunchScene = (() => {
         ctx.globalAlpha = 1;
     }
 
-    function drawEarth(g, t) {
-        const {cx, cy, R} = g;
-        // атмосфера
-        const halo = ctx.createRadialGradient(cx, cy, R * 0.95, cx, cy, R * 1.35);
-        halo.addColorStop(0, 'rgba(0,240,255,0.35)');
-        halo.addColorStop(0.25, 'rgba(0,160,255,0.12)');
-        halo.addColorStop(1, 'rgba(0,120,255,0)');
+    // Сохраняем глобус с экрана орбит. Для устройств без WebGL есть статичный вид.
+    const cache = document.createElement('canvas'), earth = cache.getContext('2d');
+    cache.width = cache.height = 832;
+    const still = new Image();
+    still.src = 'img/earth/orbit-view.webp';
+    still.onload = () => { if (reduceMotion && st && canvas.clientWidth) draw(last); };
+    function drawEarth({cx, cy, R}, t) {
+        if (t - st.lastEarth >= .12) {
+            st.hasEarth = flightEarth.paintFlight(earth, t * .022);
+            st.lastEarth = t;
+        }
+        const halo = ctx.createRadialGradient(cx, cy, R * .92, cx, cy, R * 1.27);
+        halo.addColorStop(0, '#52baff');
+        halo.addColorStop(.21, '#92dfff');
+        halo.addColorStop(.25, '#4ba5ff99');
+        halo.addColorStop(.33, '#176be04d');
+        halo.addColorStop(1, '#0e5eed00');
         ctx.fillStyle = halo;
-        ctx.beginPath(); ctx.arc(cx, cy, R * 1.35, 0, Math.PI * 2); ctx.fill();
-        // шар
-        const body = ctx.createRadialGradient(cx - R * 0.35, cy - R * 0.4, R * 0.1, cx, cy, R);
-        body.addColorStop(0, '#1f6fb2'); body.addColorStop(0.55, '#0c3a6e'); body.addColorStop(1, '#04122a');
-        ctx.fillStyle = body;
-        ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
-        // «голографическая» сетка: параллели и вращающиеся меридианы
+        ctx.fillRect(cx - R*1.27, cy - R*1.27, R*2.54, R*2.54);
         ctx.save();
         ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
-        ctx.strokeStyle = 'rgba(0,240,255,0.16)'; ctx.lineWidth = 1;
-        for (let lat = -60; lat <= 60; lat += 30) {
-            const y = cy + R * Math.sin(lat * Math.PI / 180), w = R * Math.cos(lat * Math.PI / 180);
-            ctx.beginPath(); ctx.ellipse(cx, y, w, w * 0.12, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#12304c'; ctx.fillRect(cx - R, cy - R, 2*R, 2*R);
+        if (st.hasEarth || still.naturalWidth) {
+            ctx.drawImage(st.hasEarth ? cache : still, cx - R, cy - R, 2*R, 2*R);
         }
-        const spin = t * 0.15;
-        for (let k = 0; k < 6; k++) {
-            const lon = spin + k * Math.PI / 6;
-            ctx.beginPath(); ctx.ellipse(cx, cy, Math.abs(R * Math.cos(lon)), R, 0, 0, Math.PI * 2); ctx.stroke();
-        }
-        // ночная сторона
-        const night = ctx.createLinearGradient(cx - R * 0.2, cy - R, cx + R, cy + R * 0.6);
-        night.addColorStop(0, 'rgba(0,0,0,0)'); night.addColorStop(1, 'rgba(0,0,10,0.72)');
-        ctx.fillStyle = night; ctx.fillRect(cx - R, cy - R, 2 * R, 2 * R);
         ctx.restore();
-        // тонкий край атмосферы
-        ctx.strokeStyle = 'rgba(120,230,255,0.55)'; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.arc(cx, cy, R, Math.PI * 0.95, Math.PI * 1.85); ctx.stroke();
     }
 
     // Половина орбиты (задняя или передняя), появляется постепенно
@@ -163,22 +158,6 @@ const LaunchScene = (() => {
         ctx.globalAlpha = a; ctx.fillStyle = gr;
         ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
         ctx.globalAlpha = 1;
-    }
-
-    function drawRocket(p, dir, flame) {
-        const ang = Math.atan2(dir.y, dir.x);
-        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(ang);
-        if (flame > 0) {
-            const len = 10 + 8 * flame + Math.random() * 4;
-            const f = ctx.createLinearGradient(-4, 0, -4 - len, 0);
-            f.addColorStop(0, 'rgba(255,240,200,0.95)'); f.addColorStop(0.4, 'rgba(255,170,60,0.7)'); f.addColorStop(1, 'rgba(255,80,0,0)');
-            ctx.fillStyle = f;
-            ctx.beginPath(); ctx.moveTo(-4, -2.4); ctx.lineTo(-4 - len, 0); ctx.lineTo(-4, 2.4); ctx.fill();
-        }
-        ctx.fillStyle = '#e6ecf5';
-        ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(2, -2.6); ctx.lineTo(-5, -2.6); ctx.lineTo(-5, 2.6); ctx.lineTo(2, 2.6); ctx.closePath(); ctx.fill();
-        ctx.restore();
-        glow(p.x, p.y, 16, 'rgba(255,190,90,0.55)', flame > 0 ? 1 : 0.3);
     }
 
     // Маленький спутник: форма зависит от типа (куб, цилиндр, шар) + солнечные панели
@@ -226,19 +205,12 @@ const LaunchScene = (() => {
 
         const e = t - st.start;             // секунд с начала запуска
         const path = ascentPath(g);
-        let obj = null, dir = {x: 1, y: 0}, flame = 0, behind = false;
+        let obj = null, dir = {x: 1, y: 0}, behind = false;
 
         if (e < ASCENT_S) {
             // взлёт: ускорение, затем плавный выход на касательную к орбите
             const u = e / ASCENT_S, s = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
             obj = bezier(...path, s);
-            const ahead = bezier(...path, Math.min(1, s + 0.01));
-            dir = {x: ahead.x - obj.x, y: ahead.y - obj.y};
-            flame = 1;
-            if (!st.staged && u > 0.45) {     // отделение первой ступени
-                st.staged = true;
-                st.debris.push({x: obj.x, y: obj.y, vx: -dir.x * 4, vy: 18, born: t});
-            }
         } else {
             // орбитальный полёт; после ответа сервера — успех, сход с орбиты или потеря сигнала
             if (st.theta === null) st.theta = INSERT_THETA;
@@ -256,7 +228,6 @@ const LaunchScene = (() => {
             if (st.fresh) { st.fresh = false; if (st.outcome === 'ok') st.burstAt = {x: p.x, y: p.y}; }
             obj = p; behind = p.back && Math.hypot(p.x - g.cx, p.y - g.cy) < g.R * 1.02;
             dir = orbitTangent(g, st.theta);
-            flame = st.outcome ? 0 : 0.25;
         }
 
         // след
@@ -283,12 +254,6 @@ const LaunchScene = (() => {
         drawTrail(st.trail, trailColor, 2.2);
         if (!behind) drawObject();
 
-        // отработавшая ступень падает и гаснет
-        st.debris = st.debris.filter(d => t - d.born < 1.6);
-        for (const d of st.debris) {
-            const k = t - d.born;
-            glow(d.x + d.vx * k, d.y + d.vy * k + 20 * k * k, 6, 'rgba(255,170,60,0.8)', 1 - k / 1.6);
-        }
         // вспышки: раскрытие спутника или удар о Землю
         if (st.outcome === 'ok') {
             const k = (t - st.outcomeAt) / 0.9;
@@ -304,8 +269,15 @@ const LaunchScene = (() => {
         function drawObject() {
             if (!obj || st.crashed) return;
             if (st.outcome === 'ok') drawSatellite(obj, dir, COLORS.ok);
-            else if (st.outcome === 'lost') { ctx.globalAlpha = Math.max(0, 1 - (t - st.outcomeAt) / 2); drawRocket(obj, dir, 0); ctx.globalAlpha = 1; }
-            else drawRocket(obj, dir, flame);
+            else {
+                const alpha = st.outcome === 'lost' ? Math.max(0, 1 - (t - st.outcomeAt) / 2) : 1;
+                glow(obj.x, obj.y, 13, trailColor, alpha * .7);
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = '#fff6db';
+                ctx.beginPath(); ctx.arc(obj.x, obj.y, 2.6, 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+            }
         }
     }
 
@@ -329,13 +301,13 @@ const LaunchScene = (() => {
         if (!canvas) return;
         ctx = canvas.getContext('2d');
         stop();
-        st = {orbit: ORBIT_SCALE[orbit] ? orbit : 'LEO', type, start: 0, theta: null, trail: [], debris: [],
-            staged: false, outcome: null, outcomeAt: 0, crashed: false, burstAt: null};
+        st = {orbit: ORBIT_SCALE[orbit] ? orbit : 'LEO', type, start: 0, theta: null, trail: [], lastEarth: -1,
+            hasEarth: false, outcome: null, outcomeAt: 0, crashed: false, burstAt: null};
         t0 = performance.now(); last = 0;
         resize();
         window.addEventListener('resize', resize);
         if (reduceMotion) {
-            // без анимации: сразу показываем ракету на орбите
+            // без анимации: сразу показываем точку на орбите
             st.start = -ASCENT_S - 0.1; last = 0; draw(0);
             return;
         }
@@ -355,7 +327,7 @@ const LaunchScene = (() => {
             draw(0);
             return;
         }
-        st.pending = outcome;   // применится, когда ракета выйдет на орбиту
+        st.pending = outcome;   // применится, когда аппарат выйдет на орбиту
     }
 
     function stop() {

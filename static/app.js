@@ -37,7 +37,7 @@ let ALLOWED_ORBITS = {};          // из modules.json (types.*.orbits)
 // === THREE.JS 3D СЦЕНА ===
 let scene, camera, renderer, satelliteGroup, autoRotate = true;
 let raycaster, mouse;
-let isDragging = false;
+
 let is3DInitialized = false;
 let assemblyFrame = null;
 
@@ -97,7 +97,7 @@ async function requestCalculation(payload) {
         return {
             success: false,
             unavailable: true,
-            message: '🔌 Сервер расчёта недоступен. Запуск не подтверждён.\n' +
+            message: 'Сервер расчёта недоступен. Запуск не подтверждён.\n' +
                 SERVER_HINT + ' — сборка сохранена.'
         };
     } finally {
@@ -108,7 +108,7 @@ async function requestCalculation(payload) {
 
     return {
         success: false,
-        message: `⚠️ Сервер вернул некорректный ответ (HTTP ${res.status}). Запуск не подтверждён.`
+        message: `Сервер вернул некорректный ответ (HTTP ${res.status}). Запуск не подтверждён.`
     };
 }
 
@@ -149,7 +149,6 @@ function applyCatalog(c) {
     if (currentSatelliteType) {
         modulesDB = modulesByType[currentSatelliteType] || {};
         buildWarehouse();
-        applyOrbitRestrictions();
         updateTelemetry();
     }
 }
@@ -164,21 +163,15 @@ function ruPlural(n, forms) {
 
 // Цифры на карточках типов берутся из каталога: раньше они были вписаны в index.html и расходились с modules.json
 function refreshTypeCardTexts() {
-    document.querySelectorAll('.type-card[data-type]').forEach(card => {
+    document.querySelectorAll('.hull-card[data-type]').forEach(card => {
         const type = card.dataset.type;
         const info = CATALOG && CATALOG.types && CATALOG.types[type];
         if (!info) return;
-        const set = (stat, text) => {
-            const el = card.querySelector(`[data-stat="${stat}"]`);
-            if (!el) return;
-            const icon = el.querySelector('.stat-icon');
-            el.textContent = ' ' + text;
-            if (icon) el.prepend(icon);
-        };
-        set('max_mass', `Макс. масса: ${info.max_mass} кг`);
-        const n = Object.keys((CATALOG.modules || {})[type] || {}).length;
-        if (n) set('modules', `${n} ${ruPlural(n, ['модуль', 'модуля', 'модулей'])}`);
+        card.querySelector('[data-stat="max_mass"]').textContent=info.max_mass+' кг';
+        card.querySelector('[data-stat="modules"]').textContent=Object.keys(CATALOG.modules[type]).length;
+        card.querySelector('[data-stat="orbits"]').textContent=info.orbits.join(' · ');
     });
+    document.getElementById('compareHulls').disabled=false;
 }
 
 function catalogBanner(text, retry) {
@@ -204,10 +197,10 @@ const loadCatalog = sharedRequest(async () => {
         const cached = cacheGet();
         if (isCatalog(cached)) {
             applyCatalog(cached);
-            catalogBanner('⚠️ Сервер недоступен — каталог взят из сохранённой копии. Запуск всё равно проверяет сервер.', true);
+            catalogBanner('Сервер недоступен — каталог взят из сохранённой копии. Запуск всё равно проверяет сервер.', true);
             return true;
         }
-        catalogBanner(`🔌 Нет связи с сервером: каталог модулей не загружен. ${SERVER_HINT} — кнопка «Повторить».`, true);
+        catalogBanner(`Нет связи с сервером: каталог модулей не загружен. ${SERVER_HINT} — кнопка «Повторить».`, true);
         return false;
     }
 });
@@ -217,13 +210,17 @@ const loadCatalog = sharedRequest(async () => {
 // ============================================================
 let selectionVersion = 0;
 async function selectSatelliteType(type) {
+    if(currentSatelliteType===type) return missionNav.resume();
+    if(installedModules.length && !await missionUI.ask('Сменить корпус?', 'Все модули будут сняты. Если вы сохранили состав, его можно загрузить при возврате к этому корпусу.', 'Сменить корпус')) return;
     const version = ++selectionVersion;
     // Без каталога собирать не из чего: модули, лимиты и орбиты приходят с сервера
     if (!CATALOG || !modulesByType[type]) {
         const ok = await loadCatalog();
         if (!ok || version !== selectionVersion || !modulesByType[type]) return;
     }
+    selectedOrbit = selectedSite = selectedLauncher = selectedDeployer = null;
     currentSatelliteType = type;
+    missionNav.rememberHull(type);
     modulesDB = modulesByType[type] || {};
     const typeScreen = document.getElementById('typeScreen');
     if (typeScreen) typeScreen.style.display = 'none';
@@ -231,18 +228,21 @@ async function selectSatelliteType(type) {
 
     const build = () => {
         if (version !== selectionVersion || currentSatelliteType !== type) return;
-        // Сцена создаётся ОДИН раз за сессию; если контейнер ещё не получил размер — повторим позже
-        if (!init3D()) {
-            setTimeout(build, 100);
-            return;
-        }
-        rebuildSatelliteBase(type);  // перед созданием корпуса очищает прежнюю сборку
+        let ready=false;
+        try { ready=typeof THREE!=='undefined' && init3D(); }
+        catch(error){console.warn('3D недоступно',error)}
+        if(ready) rebuildSatelliteBase(type);
+        else clearSatellite();
+        document.getElementById("telemetryOrbitSelect").value="LEO";
+        startStudio(type);
         buildWarehouse();
-        applyOrbitRestrictions();
         resize3D();
         updateTelemetry();
+        instruments.preview(type);
+        assemblyTools.reset();
+        orbitView.preview(type);
     };
-    setTimeout(build, 100);
+    requestAnimationFrame(build);
 }
 
 // ============================================================
@@ -268,53 +268,13 @@ function init3D() {
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.4));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.5);
-    sun.position.set(10, 10, 5);
-    scene.add(sun);
-    const fill = new THREE.DirectionalLight(0x4488ff, 0.4);
-    fill.position.set(-5, -3, 3);
-    scene.add(fill);
+    studioView.light();
 
     satelliteGroup = new THREE.Group();
     scene.add(satelliteGroup);
 
-    const sg = new THREE.BufferGeometry();
-    const pos = new Float32Array(1000 * 3);
-    for (let i = 0; i < 1000 * 3; i++) pos[i] = (Math.random() - 0.5) * 100;
-    sg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    scene.add(new THREE.Points(sg, new THREE.PointsMaterial({color: 0xffffff, size: 0.08})));
-
     raycaster = new THREE.Raycaster();
     mouse = new THREE.Vector2();
-
-    let prev = {x: 0, y: 0};
-    container.addEventListener('mousedown', e => {
-        isDragging = true;
-        autoRotate = false;
-        prev = {x: e.clientX, y: e.clientY};
-    });
-    container.addEventListener('mousemove', e => {
-        if (!isDragging) return;
-        satelliteGroup.rotation.y += (e.clientX - prev.x) * 0.01;
-        satelliteGroup.rotation.x += (e.clientY - prev.y) * 0.01;
-        prev = {x: e.clientX, y: e.clientY};
-    });
-    container.addEventListener('mouseup', () => isDragging = false);
-    container.addEventListener('mouseleave', () => isDragging = false);
-
-    container.addEventListener('dblclick', e => {
-        const rect = container.getBoundingClientRect();
-        mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-        mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-        raycaster.setFromCamera(mouse, camera);
-        // Перебираем все пересечения по порядку: первым может оказаться корпус, а модуль — за ним
-        for (const hit of raycaster.intersectObjects(satelliteGroup.children, true)) {
-            let obj = hit.object;
-            while (obj && !obj.userData.uid) obj = obj.parent;
-            if (obj && obj.userData.uid) { removeModuleByUid(obj.userData.uid); break; }
-        }
-    });
 
     is3DInitialized = true;
     if (!document.hidden) animate();
@@ -322,6 +282,8 @@ function init3D() {
 }
 
 function showAssembly(visible) {
+    if(!visible) assemblyTools.select(null);
+    if(visible) missionNav.enter(1);
     document.getElementById('mainScreen').style.display = visible ? 'grid' : 'none';
     syncAssemblyFrame();
 }
@@ -340,21 +302,26 @@ function animate() {
     assemblyFrame = requestAnimationFrame(animate);
     // Экран сборки скрыт (выбор орбиты, запуск) — не рисуем впустую
     if (renderer && !renderer.domElement.clientWidth) return;
-    if (satelliteGroup && autoRotate) {
+    if (satelliteGroup && autoRotate && !assemblyTools.paused()) {
         satelliteGroup.rotation.y += 0.005;
         satelliteGroup.rotation.x = Math.sin(Date.now() * 0.001) * 0.1;
     }
     if (typeof fitCameraStep === 'function') fitCameraStep();    // models3d.js: плавная подгонка камеры
-    if (renderer && scene && camera) renderer.render(scene, camera);
+    if (renderer && scene && camera) {
+        partCatalog.orient();
+        renderer.render(scene, camera);
+        studioView.projectAxes();
+    }
 }
 
 // ============================================================
 //  СКЛАД МОДУЛЕЙ (ПАЛИТРА)
 // ============================================================
 function buildWarehouse() {
-    const warehouse = document.getElementById('warehouseColumn');
+    const warehouse = document.getElementById('partList');
     if (!warehouse) return;
-    warehouse.innerHTML = '<h2>📦 Склад модулей</h2>';
+    warehouse.replaceChildren();
+    partCatalog.reset();
 
     // Категории и их порядок — из modules.json; карточка — шаблон #tplModuleCard в index.html
     const cats = {};
@@ -372,29 +339,21 @@ function buildWarehouse() {
         if (!grouped[catKey]) continue;
         const catDiv = document.createElement('div');
         catDiv.className = 'category';
+        catDiv.dataset.cat=catKey;
         catDiv.innerHTML = `
-      <div class="category-header" onclick="toggleCategory(this)">
+      <button class="category-header" aria-expanded="true" onclick="toggleCategory(this)">
         <h3></h3>
-        <button class="toggle-btn">▼</button>
-      </div>
+        <span class="toggle-btn"></span>
+      </button>
       <div class="category-content"></div>`;
-        catDiv.querySelector('h3').textContent = cats[catKey];
+        catDiv.querySelector('h3').textContent = cats[catKey].replace(/^\S+ /,'');
         const content = catDiv.querySelector('.category-content');
 
         grouped[catKey].forEach(mod => {
             const card = tpl.content.firstElementChild.cloneNode(true);
             card.dataset.module = mod.id;
             const img = card.querySelector('.module-img');
-            if (mod.image) {
-                img.src = mod.image;
-                img.alt = mod.name;
-                // нет файла картинки — показываем прежний эмодзи
-                img.onerror = () => img.replaceWith(Object.assign(document.createElement('div'),
-                    {className: 'module-img module-emoji', textContent: mod.icon || '📦'}));
-            } else {
-                img.replaceWith(Object.assign(document.createElement('div'),
-                    {className: 'module-img module-emoji', textContent: mod.icon || '📦'}));
-            }
+            partCatalog.picture(img,mod.id);
             card.querySelector('.name').textContent = mod.name;
             card.querySelector('.stats').textContent = moduleShortStats(mod);
 
@@ -408,6 +367,7 @@ function buildWarehouse() {
                 e.dataTransfer.setData('text/plain', mod.id);
             });
             card.addEventListener('dragend', () => card.classList.remove('dragging'));
+            wireCard(card,mod);
             content.appendChild(card);
         });
         warehouse.appendChild(catDiv);
@@ -421,7 +381,7 @@ function moduleShortStats(m) {
     if (m.area > 0) parts.push(`☀ ${fmt(m.area, 2)} м²`);
     if (m.capacity > 0) parts.push(`🔋 ${m.capacity} Вт·ч`);
     if (m.power > 0) parts.push(`⚡ ${fmt(m.power)} Вт`);
-    return parts.join(' · ');
+    return parts.join(' · ').replace(/(☀|🔋|⚡) /gu,'');
 }
 
 function refreshWarehouseBadges() {
@@ -430,11 +390,12 @@ function refreshWarehouseBadges() {
         const mod = modulesDB[id];
         if (!mod) return;
         const n = installedModules.filter(m => m === id).length;
-        const badge = card.querySelector('.badge');
-        if (badge) badge.textContent = `${n}/${mod.maxCopies}`;
+        const add=card.querySelector('.quick');
+        if(add) add.disabled=n>=mod.maxCopies;
         card.classList.toggle('maxed', n >= mod.maxCopies);
         card.classList.toggle('installed', n > 0);
     });
+    updateManifest();
     if (document.getElementById('moduleDialog')?.open) refreshModuleInfoCount();
 }
 
@@ -443,24 +404,26 @@ function refreshWarehouseBadges() {
 // ============================================================
 let moduleInfoId = null;
 
-function openModuleInfo(id) {
+let moduleInfoUid = null;
+function openModuleInfo(id,uid=null) {
+    moduleInfoUid=uid;
     const m = modulesDB[id];
     const dlg = document.getElementById('moduleDialog');
     if (!m || !dlg) return;
     moduleInfoId = id;
     const img = document.getElementById('mdImage');
-    img.src = m.image || '';
-    img.hidden = !m.image;
+    partCatalog.picture(img,id);
     img.alt = m.name;
     const cat = ((CATALOG && CATALOG.categories) || []).find(c => c.id === m.cat);
-    setText('mdCategory', cat ? cat.label : '');
-    setText('mdName', m.name);
+    setText('mdCategory', cat ? cat.label.replace(/^\S+ /,'') : '');
+    setText('mdName', uid ? assemblyTools.label(uid) : m.name);
     setText('mdDescription', m.description || 'Описание пока не добавлено.');
 
     // Характеристики — те же числа, что идут в расчёт
+    const orbit=document.getElementById('telemetryOrbitSelect').value;
     const specs = [['Масса', `${fmt(m.mass, 2)} кг`]];
     if (m.area > 0) specs.push(['Площадь панелей', `${fmt(m.area, 2)} м²`],
-        ['Генерация на LEO', `≈ ${fmt(m.area * SOLAR_CONSTANT * EFFICIENCY * POINTING * (1 - eclipseFraction(orbitPresets.LEO.height)), 0)} Вт в среднем`]);
+        ['Генерация на '+orbit, `≈ ${fmt(m.area * SOLAR_CONSTANT * EFFICIENCY * POINTING * (1 - eclipseFraction(orbitPresets[orbit].height)), 0)} Вт в среднем`]);
     if (m.capacity > 0) specs.push(['Ёмкость', `${m.capacity} Вт·ч`]);
     if (m.power > 0) specs.push(['Потребление', `${fmt(m.power)} Вт`]);
     if (m.isp > 0) specs.push(['Удельный импульс', `${m.isp} с`]);
@@ -471,25 +434,6 @@ function openModuleInfo(id) {
         return [dt, dd];
     }));
 
-    // Для каких орбит обязателен и что требует сам
-    const tags = [];
-    const allowed = ALLOWED_ORBITS[currentSatelliteType] || [];
-    const req = (CATALOG && CATALOG.orbit_requirements) || {};
-    // Обязателен, только если требование орбиты нельзя закрыть другим модулем этого типа
-    const reqFor = pick => allowed.filter(o => Object.values(req[o] || {}).some(ids =>
-        ids.includes(id) && pick(ids.filter(x => x in modulesDB).length)));
-    const needFor = reqFor(n => n === 1);
-    const helpsFor = reqFor(n => n > 1).filter(o => !needFor.includes(o));
-    if (needFor.length) tags.push(['need', `Обязателен для орбит: ${needFor.join(', ')}`]);
-    if (helpsFor.length) tags.push(['need', `Закрывает требование орбит: ${helpsFor.join(', ')}`]);
-    (m.requires || []).forEach(r => tags.push(['warn', `Работает только вместе с: ${(CATALOG.roles || {})[r] || r}`]));
-    document.getElementById('mdTags').replaceChildren(...tags.map(([cls, text]) => {
-        const s = document.createElement('span');
-        s.className = 'module-tag ' + cls;
-        s.textContent = text;
-        return s;
-    }));
-
     refreshModuleInfoCount();
     if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
 }
@@ -498,7 +442,9 @@ function refreshModuleInfoCount() {
     const m = modulesDB[moduleInfoId];
     if (!m) return;
     const n = installedModules.filter(x => x === moduleInfoId).length;
+    partCatalog.detail(moduleInfoId,n);
     setText('mdCount', `Установлено: ${n} из ${m.maxCopies}`);
+    document.getElementById('mdRemove').hidden = !n;
     const btn = document.getElementById('mdInstall');
     btn.disabled = n >= m.maxCopies;
     btn.textContent = n >= m.maxCopies ? 'Достигнут лимит' : 'Установить на спутник';
@@ -533,6 +479,7 @@ function disposeObject(obj) {
 
 // Убирает с группы корпус и все модули и освобождает их геометрии/материалы
 function clearSatellite() {
+    assemblyTools.reset();
     if (satelliteGroup) {
         while (satelliteGroup.children.length > 0) {
             const child = satelliteGroup.children[0];
@@ -552,16 +499,20 @@ function setupDragDrop() {
     const c = document.getElementById('satellite3d');
     if (!c) return;
     c.addEventListener('dragover', e => {
+        if(!assemblyTools.dragId()) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = 'copy';
-        c.style.boxShadow = '0 0 80px rgba(0,255,136,.5), inset 0 0 60px rgba(0,255,136,.2)';
+        assemblyTools.target(e);
     });
-    c.addEventListener('dragleave', () => c.style.boxShadow = '');
+    c.addEventListener('dragleave', e => { if(!c.contains(e.relatedTarget)) assemblyTools.hideTarget(); });
     c.addEventListener('drop', e => {
         e.preventDefault();
-        c.style.boxShadow = '';
-        const moduleId = e.dataTransfer.getData('text/plain');
+        const moduleId = assemblyTools.dragId();
+        const mount = assemblyTools.target(e);
+        assemblyTools.drag(null);
+        if(mount) return installModule(moduleId,mount,true);
         if (!moduleId || !modulesDB[moduleId]) return;
+        if(!is3DInitialized) return installModule(moduleId);
         const rect = c.getBoundingClientRect();
         mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -583,70 +534,72 @@ function installModule(moduleId, position, snap) {
     if (!mod) return;
     const n = installedModules.filter(m => m === moduleId).length;
     if (n >= mod.maxCopies) {
-        toast(`⚠️ ${mod.name}: лимит развёртывания ${mod.maxCopies} шт.`);
+        toast(`${mod.name}: предел установки ${mod.maxCopies} шт.`);
         return;
     }
 
-    const uid = `${moduleId}#${++instanceSeq}`;
-    const placed = placeModule(uid, moduleId, mod, position, snap);
-    if (!placed) return;
-    const mesh = placed.mesh;
-    mesh.userData.uid = uid;   // при двойном клике ищем эту группу по цепочке родителей
+    const uid = moduleId+'#'+(++instanceSeq);
+    const before=assemblyTools.snapshot();
+    if (!attachInstance(uid,position,snap)) return;
+    assemblyTools.changed(before,'Установлен модуль «'+mod.name+'»');
+}
 
+function attachInstance(uid,position,snap,slot) {
+    const id=uid.split('#')[0];
+    if(!is3DInitialized){
+        moduleMeshes[uid]=null;
+        return true;
+    }
+    const placed=placeModule(uid,id,modulesDB[id],position,snap,slot);
+    if(!placed) return false;
+    const mesh=placed.mesh;
+    mesh.userData.uid=uid;
+    studioView.shade(mesh);
     satelliteGroup.add(mesh);
-    moduleMeshes[uid] = mesh;
-    installedModules.push(moduleId);
+    moduleMeshes[uid]=mesh;
     animateAttach(mesh);
-    requestFit();
-    setTimeout(requestFit, 500);        // когда модуль «вырос» до полного размера, камера подстраивается ещё раз
-    refreshWarehouseBadges();
-    updateTelemetry();
+    return true;
+}
+
+function detachInstance(uid){
+    const mesh=moduleMeshes[uid];
+    if(mesh){
+        satelliteGroup.remove(mesh);
+        disposeObject(mesh);
+        releaseModuleSlot(uid);
+    }
+    delete moduleMeshes[uid];
 }
 
 function removeModuleByUid(uid) {
-    const mesh = moduleMeshes[uid];
-    if (!mesh) return;
-    const id = uid.split('#')[0];
-    satelliteGroup.remove(mesh);
-    disposeObject(mesh);
-    delete moduleMeshes[uid];
-    releaseModuleSlot(uid);              // точка крепления свободна: следующий модуль встанет на её место
-    const idx = installedModules.indexOf(id);
-    if (idx >= 0) installedModules.splice(idx, 1);
-    requestFit();
-    refreshWarehouseBadges();
-    updateTelemetry();
+    if (!Object.hasOwn(moduleMeshes,uid)) return;
+    const before=assemblyTools.snapshot();
+    const label=assemblyTools.label(uid);
+    assemblyTools.select(null);
+    detachInstance(uid);
+    assemblyTools.changed(before,'Снят модуль «'+label+'»');
 }
 
-function toast(msg) {
-    const t = document.createElement('div');
-    t.textContent = msg;
-    t.style.cssText = `position:fixed;top:20px;left:50%;transform:translateX(-50%);
-    background:rgba(0,0,0,.85);color:#00f0ff;padding:12px 20px;border-radius:8px;
-    border:1px solid #00f0ff;z-index:9999;font-size:.95em;`;
-    document.body.appendChild(t);
-    setTimeout(() => t.remove(), 2500);
-}
+function toast(msg) { missionUI.notify(msg); }
 
 // ============================================================
 //  3D МОДЕЛИ МОДУЛЕЙ — см. models3d.js (buildModuleModel / placeModule)
 // ============================================================
 
 function animateAttach(mesh) {
-    const orig = mesh.scale.clone();
-    mesh.scale.set(0, 0, 0);
-    let p = 0;
-    const step = () => {
-        p += 0.05;
-        if (p < 1) {
-            const e = 1 - Math.pow(1 - p, 3);
-            mesh.scale.set(orig.x * e, orig.y * e, orig.z * e);
-            requestAnimationFrame(step);
-        } else {
-            mesh.scale.copy(orig);
-        }
-    };
-    step();
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const end=mesh.position.clone(), size=mesh.scale.clone();
+    const direction=mesh.userData.normal;
+    const start=performance.now();
+    function step(now){
+        if(!mesh.parent) return;
+        const remaining=Math.max(0,1-(now-start)/310)**3;
+        mesh.scale.copy(size).multiplyScalar(1-.32*remaining);
+        if(direction) mesh.position.copy(end).addScaledVector(direction,.26*remaining);
+        if(remaining) requestAnimationFrame(step);
+        else requestFit();
+    }
+    step(start);
 }
 
 // ============================================================
@@ -714,32 +667,6 @@ function computeTelemetry(type, moduleIds, db, orbitKey) {
     };
 }
 
-// Предварительная проверка сборки по тем же правилам, что calculate() в app.py.
-// Окончательное решение всё равно принимает сервер.
-function preflightChecks(type, ids, orbitKey, t) {
-    const db = modulesDB, checks = [];
-    const allowed = (ALLOWED_ORBITS[type] || []).includes(orbitKey);
-    if (!allowed) return [{ok: false, text: `Орбита ${orbitKey} недоступна для этого типа`}];
-    checks.push({ok: t.balance >= 0, text: t.balance >= 0 ? 'Энергии хватает' :
-            `Не хватает ${fmt(-t.balance)} Вт — добавьте панели или уберите потребителей`});
-    checks.push({ok: t.batteryOk, text: t.batteryOk ? 'Батарея переживёт тень Земли' :
-            `Батарее не хватает ${fmt(t.needCap - t.capacity)} Вт·ч на тень`});
-    checks.push({ok: !t.overLimit, text: !t.overLimit ? 'Масса в пределах лимита' :
-            `Перегруз: ${fmt(t.wetMass)} из ${t.limit} кг (с топливом)`});
-    // Обязательные модули орбиты
-    const req = (CATALOG.orbit_requirements || {})[orbitKey] || {};
-    const labels = CATALOG.requirement_labels || {};
-    const missing = Object.entries(req).filter(([, list]) => !list.some(id => ids.includes(id))).map(([c]) => labels[c] || c);
-    checks.push({ok: !missing.length, text: !missing.length ? `Все обязательные модули для ${orbitKey}` :
-            `Не хватает: ${missing.join(', ')}`});
-    // Зависимости (поле requires в modules.json)
-    const roles = new Set(ids.map(id => (db[id] || {}).role));
-    const unmet = [...new Set(ids)].filter(id => (db[id]?.requires || []).some(r => !roles.has(r)));
-    checks.push({ok: !unmet.length, text: !unmet.length ? 'Связь: всем модулям хватает антенны' :
-            `Без антенны не заработают: ${unmet.map(id => db[id].name).join(', ')}`});
-    return checks;
-}
-
 // === ПАНЕЛЬ ТЕЛЕМЕТРИИ ===
 function updateTelemetry() {
     const select = document.getElementById('telemetryOrbitSelect');
@@ -753,103 +680,16 @@ function updateTelemetry() {
     const t = computeTelemetry(currentSatelliteType, installedModules, modulesDB, orbitKey);
     if (!t) return;
 
-    const pct = x => Math.max(0, Math.min(100, x * 100)) + '%';
-    const state = (id, s) => {
-        const el = document.getElementById(id);
-        if (el) el.dataset.state = s;     // ok | warn | bad | idle — цвета в style.css
-    };
-    const bar = (id, frac) => {
-        const el = document.getElementById(id);
-        if (el) el.style.width = pct(frac);
-    };
-    const empty = t.count === 0;
-
-    // Масса
-    setText('totalMass', `${fmt(t.wetMass)} кг`);
-    setText('massLimit', t.limit ? `лимит ${t.limit} кг` : '');
-    setText('fuelMass', t.fuel > 0 ? `сухая ${fmt(t.dryMass)} + топливо ${fmt(t.fuel)} кг` :
-        (empty ? 'Перетащите модули со склада' : 'без топлива (нет двигателя)'));
-    bar('massBar', t.limit ? t.wetMass / t.limit : 0);
-    state('teleMass', empty ? 'idle' : t.overLimit ? 'bad' : 'ok');
-
-    // Энергия
-    setText('totalEnergy', `${t.balance >= 0 ? '+' : ''}${fmt(t.balance)} Вт`);
-    setText('solarPower', `генерация ${fmt(t.pAvg, 0)} · потребление ${fmt(t.load)} Вт`);
-    bar('energyBar', t.pAvg > 0 ? t.load / t.pAvg : 1);
-    state('teleEnergy', empty ? 'idle' : t.balance < 0 ? 'bad' : t.load / Math.max(t.pAvg, 1e-9) > 0.8 ? 'warn' : 'ok');
-
-    // Батарея
-    setText('eclipseInfo', `тень ${fmt(t.eclipseMin, 0)} мин`);
-    setText('batteryInfo', `${fmt(t.capacity, 0)} Вт·ч`);
-    setText('batteryNeed', `нужно ${fmt(t.needCap)} Вт·ч (запас 25%, разряд до 80%)`);
-    bar('batteryBar', t.needCap > 0 ? t.capacity / t.needCap : 1);
-    state('teleBattery', empty ? 'idle' : t.batteryOk ? 'ok' : 'bad');
-
-    // Орбита
-    setText('orbitalVelocity', `${fmt(t.velocity, 2)} км/с`);
-    setText('orbitalPeriod', t.periodMin >= 120 ? `${fmt(t.periodMin / 60)} ч` : `${fmt(t.periodMin)} мин`);
-    setText('totalModules', String(t.count));
-
-    // Готовность к запуску
-    setText('checkOrbit', orbitKey);
-    const list = document.getElementById('teleChecks');
-    if (list) {
-        const checks = empty ? [{ok: null, text: 'Соберите спутник — здесь появится проверка'}]
-            : preflightChecks(currentSatelliteType, installedModules, orbitKey, t);
-        list.replaceChildren(...checks.map(c => {
-            const li = document.createElement('li');
-            li.className = c.ok === null ? 'idle' : c.ok ? 'ok' : 'bad';
-            li.textContent = c.text;
-            return li;
-        }));
-    }
-}
-
-// Требования на карточках орбит берутся из каталога; аккумулятор нужен везде из-за тени Земли
-function refreshOrbitCardTexts() {
-    document.querySelectorAll('.orbit-card').forEach(card => {
-        const key = (card.dataset.orbit || card.querySelector('h2')?.textContent || '').trim().toUpperCase();
-        const req = card.querySelector('.orbit-requirements');
-        const cats = Object.keys((CATALOG?.orbit_requirements || {})[key] || {});
-        if (!req || !cats.length) return;
-        if (!cats.includes('battery')) cats.push('battery');
-        const labels = CATALOG.requirement_labels || {};
-        req.textContent = 'Требования: ' + cats.map(c => (labels[c] || c).replace(/\s*\(.*\)$/, '')).join(', ');
-    });
-}
-
-// ============================================================
-//  ДОСТУПНЫЕ ОРБИТЫ ДЛЯ ВЫБРАННОГО КОРПУСА
-// ============================================================
-function applyOrbitRestrictions() {
-    refreshOrbitCardTexts();
-    document.querySelectorAll('.orbit-card').forEach(card => {
-        const key = (card.dataset.orbit || card.querySelector('h2')?.textContent || '').trim().toUpperCase();
-        const allowed = (ALLOWED_ORBITS[currentSatelliteType] || []).includes(key);
-        card.classList.toggle('disabled', !allowed);
-        card.style.opacity = allowed ? '1' : '.35';
-        card.style.pointerEvents = allowed ? 'auto' : 'none';
-        // Состояние карточки пересчитывается при каждом вызове: плашку добавляем только
-        // недоступной орбите и ОБЯЗАТЕЛЬНО убираем у доступной. Раньше плашка, добавленная
-        // для CubeSat, оставалась на MEO/GEO и у цилиндра с шаром.
-        const note = card.querySelector('.orbit-note');
-        if (allowed) {
-            if (note) note.remove();
-        } else if (!note) {
-            const el = document.createElement('div');
-            el.className = 'orbit-note';
-            el.style.cssText = 'font-size:.75em;color:#ff6b6b;margin-top:8px;';
-            el.textContent = '⛔ Недоступно для этого типа';
-            card.appendChild(el);
-        }
-    });
+    if(!currentSatelliteType) return;
+    instruments.render(orbitKey,t);
+    renderRequirements(orbitKey,t);
 }
 
 // ============================================================
 //  UI: КАТЕГОРИИ / ЭКРАНЫ
 // ============================================================
 function toggleCategory(header) {
-    header.nextElementSibling.classList.toggle('collapsed');
+    header.setAttribute('aria-expanded',String(!header.nextElementSibling.classList.toggle('collapsed')));
     header.querySelector('.toggle-btn').classList.toggle('rotated');
 }
 
@@ -867,38 +707,35 @@ function resize3D() {
 
 function showOrbitScreen() {
     if (installedModules.length === 0) {
-        alert('⚠️ Сначала установите модули!');
+        toast('Сначала установите модули из каталога.');
         return;
     }
     showAssembly(false);
     window.Cosmo?.preloadPhotos();
     document.getElementById('orbitScreen').style.display = 'flex';
-    selectedOrbit = null;
-    selectedSite = null;
-    document.getElementById('flyBtn').disabled = true;
-    document.getElementById('selectedOrbitInfo').innerHTML = '<p>👆 Выберите орбиту</p>';
-    document.querySelectorAll('.orbit-card').forEach(c => c.classList.remove('selected'));
-    applyOrbitRestrictions();
+    missionNav.enter(2);
+    orbitView.open();
 }
 
 function backToAssembly() {
     document.getElementById('orbitScreen').style.display = 'none';
+    if(selectedOrbit) {
+        document.getElementById('telemetryOrbitSelect').value=selectedOrbit;
+        updateTelemetry();
+    }
     showAssembly(true);
     setTimeout(resize3D, 100);
 }
 
-function selectOrbit(orbit, element) {
+function selectOrbit(orbit) {
     const allowed = (ALLOWED_ORBITS[currentSatelliteType] || []).includes(orbit);
     if (!allowed) {
-        toast('⛔ Эта орбита недоступна для выбранного типа');
+        toast('Эта орбита недоступна для выбранного типа');
         return;
     }
+    if(orbit!==selectedOrbit) selectedSite=null;
     selectedOrbit = orbit;
-    document.getElementById('flyBtn').disabled = false;
-    document.querySelectorAll('.orbit-card').forEach(c => c.classList.remove('selected'));
-    element.classList.add('selected');
-    document.getElementById('selectedOrbitInfo').innerHTML =
-        `<p>✅ Выбрана: <strong style="color:#00ff88">${orbit}</strong></p>`;
+    orbitView.update();
 }
 
 // ============================================================
@@ -953,17 +790,19 @@ async function proceedFromOrbit() {
     if (!LAUNCH) {
         const btn = document.getElementById('flyBtn');
         btn.disabled = true;
+        const visit=missionNav.visit;
         await loadLaunchers();
+        if(visit!==missionNav.visit) return;
         btn.disabled = !selectedOrbit;
     }
-    if (!LAUNCH) { toast('🔌 Не удалось загрузить носители. ' + SERVER_HINT); return; }
+    if (!LAUNCH) { toast('Не удалось загрузить носители. ' + SERVER_HINT); return; }
     if (!LAUNCH.enabled) { launchSatellite(); return; }
-    selectedSite = null;
-    if (LAUNCH.cosmodromes && LAUNCH.globe && window.Cosmo) { Cosmo.open(null); return; }
+    if (LAUNCH.cosmodromes && LAUNCH.globe && window.Cosmo) { Cosmo.open(selectedSite); return; }
     showCarrierScreen();
 }
 
 function showCarrierScreen() {
+    missionNav.enter(4);
     document.getElementById('orbitScreen').style.display = 'none';
     const screen = document.getElementById('carrierScreen');
     screen.style.display = 'flex';
@@ -971,15 +810,12 @@ function showCarrierScreen() {
 
     const t = computeTelemetry(currentSatelliteType, installedModules, modulesDB, selectedOrbit);
     carrierMass = t ? t.wetMass : 0;
-    setText('carrierIntro', `Спутник «${CLASS_RU[currentSatelliteType] || currentSatelliteType}» · ${fmt(carrierMass)} кг с топливом · орбита ${selectedOrbit}. ` +
-        (siteName() ? 'Здесь только ракеты этого космодрома.' : 'Его везёт ракета, а от ракеты отделяет выпускатель.'));
-    setText('carrierTitle', siteName() ? `Место взлёта: ${siteName()}` : '🚀 Носитель и выпускатель');
-    setText('carrierBackBtn', siteName() ? '← Назад к Земле' : '← Назад к орбите');
+    carrierView.start();
 
     // выпускатель, рассчитанный на этот тип спутника, выбираем сразу; носитель выбирает игрок
     const ids = Object.keys(LAUNCH.deployers);
-    selectedDeployer = ids.find(id => LAUNCH.deployers[id].fits.includes(currentSatelliteType)) || ids[0];
-    selectedLauncher = null;
+    selectedDeployer = selectedDeployer || ids.find(id => LAUNCH.deployers[id].fits.includes(currentSatelliteType)) || ids[0];
+    if(!availableLaunchers()[selectedLauncher]) selectedLauncher=null;
 
     renderDeployerTabs();
     renderLauncherCards();
@@ -998,6 +834,7 @@ function showCarrierScreen() {
         DeployerScene.start();
     }
     selectDeployer(selectedDeployer);
+    if(selectedLauncher) selectLauncher(selectedLauncher);
 }
 
 // 3D-сцены экрана носителя рисуются, только пока он на виду
@@ -1019,8 +856,11 @@ function renderDeployerTabs() {
         const b = el('button', 'deployer-tab' + (fits ? ' fits' : ''));
         b.type = 'button';
         b.dataset.id = id;
-        b.setAttribute('role', 'tab');
-        b.append(el('span', 'dt-name', d.short), el('span', 'dt-for', (fits ? '✓ ' : '') + d.fits_text));
+        b.setAttribute('aria-pressed', 'false');
+        const names={cubesat_container:'Контейнер',ring_adapter:'Кольцо',spring_pusher:'Толкатели'};
+        b.append(el('span','dt-name',names[id]||d.short),el('span','dt-for',d.fits_text));
+        b.title=d.name;
+        b.setAttribute('aria-label',d.short+' · '+d.fits_text);
         b.onclick = () => selectDeployer(id);
         return b;
     }));
@@ -1033,16 +873,16 @@ function selectDeployer(id) {
     document.querySelectorAll('.deployer-tab').forEach(b => {
         const on = b.dataset.id === id;
         b.classList.toggle('active', on);
-        b.setAttribute('aria-selected', on);
+        b.setAttribute('aria-pressed', on);
     });
 
     const fit = document.getElementById('deployerFit');
     const typeOk = d.fits.includes(currentSatelliteType), massOk = carrierMass <= d.max_mass_kg;
     fit.className = 'deployer-fit ' + (typeOk && massOk ? 'ok' : 'bad');
-    fit.textContent = !typeOk ? `⛔ Рассчитан на формат «${d.fits_text}», у вас «${CLASS_RU[currentSatelliteType]}»`
-        : !massOk ? `⚠️ Предел массы ${fmt(d.max_mass_kg, 0)} кг, у вас ${fmt(carrierMass)} кг`
-            : `✅ Подходит вашему спутнику: до ${fmt(d.max_mass_kg, 0)} кг, у вас ${fmt(carrierMass)} кг`;
-
+    fit.textContent=!typeOk ? 'Не подходит. Нужен корпус «'+d.fits_text+'».'
+        : !massOk ? 'Превышен лимит '+fmt(d.max_mass_kg)+' кг. Спутник весит '+fmt(carrierMass,3)+' кг.'
+        : 'Совместим · '+fmt(carrierMass,3)+' кг из '+fmt(d.max_mass_kg)+' кг';
+    setText('deviceName',d.name);
     setText('deployerSummary', d.summary);
     const facts = d.facts.map(f => el('li', '', f));
     facts.unshift(el('li', 'deployer-kind ' + d.kind, d.kind === 'standard' ? 'Опирается на стандарт' : 'Упрощение игры'));
@@ -1057,7 +897,8 @@ function updatePlayButton(state) {
     const b = document.getElementById('deployerPlay');
     if (!b) return;
     b.disabled = state === 'playing';
-    b.textContent = state === 'playing' ? '⏳ Отделение…' : state === 'done' ? '↺ Показать ещё раз' : '▶ Показать отделение';
+    b.dataset.state=state;
+    b.textContent = state === 'playing' ? 'Идёт отделение…' : state === 'done' ? 'Повторить отделение' : 'Показать отделение';
 }
 
 function playSeparation() {
@@ -1072,23 +913,26 @@ function renderLauncherCards() {
         card.dataset.id = id;
         card.tabIndex = 0;
         card.setAttribute('role', 'button');
+        card.setAttribute('aria-pressed',String(id===selectedLauncher));
         card.onclick = e => { if (!e.target.closest('.src-link')) selectLauncher(id); };
         card.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectLauncher(id); } };
 
         // карточка короткая: подробности о выбранной ракете — в панели под 3D (renderRocketData)
         const head = el('div', 'lc-head');
-        head.append(el('h3', '', l.name), el('span', 'lc-class ' + l.class, l.class));
+        head.append(el('h3', '', l.short), el('span', 'lc-class ' + l.class, l.class));
         card.append(head);
+        card.title=l.name;
+        if(l.upper_stage)card.append(el('span','lc-upper',l.upper_stage));
 
         // грузоподъёмность на выбранную орбиту
         const rec = l.orbits[selectedOrbit];
         const cap = el('div', 'lc-cap');
         if (!rec) {
             cap.classList.add('none');
-            cap.append(el('b', '', `⛔ На ${selectedOrbit} не выводит`));
+            cap.append(el('b', '', `На ${selectedOrbit} не выводит`));
         } else {
             const line = el('div', 'lc-cap-line');
-            const num = rec.capacity_kg != null ? `до ${fmt(rec.capacity_kg, 0)} кг` : 'цифры в источниках нет';
+            const num = rec.capacity_kg != null ? `до ${fmt(rec.capacity_kg, 0)} кг` : 'масса не указана';
             const badge = el('span', 'lc-badge ' + rec.kind, KIND_RU[rec.kind] || rec.kind);
             badge.title = KIND_TITLE[rec.kind] || '';
             line.append(el('b', '', num), badge);
@@ -1097,13 +941,13 @@ function renderLauncherCards() {
                 const share = carrierMass / rec.capacity_kg;
                 const bar = el('div', 'lc-bar' + (share > 1 ? ' over' : ''));
                 const fill = el('i');
-                fill.style.width = Math.max(2, Math.min(100, share * 100)) + '%';
+                fill.style.width = Math.min(100,share*100)+'%';
                 bar.append(fill);
                 cap.append(bar, el('span', 'lc-note', share > 1 ? `Спутник тяжелее: ${fmt(carrierMass)} кг из ${fmt(rec.capacity_kg, 0)} кг`
-                    : `Спутник занимает ${fmt(share * 100, share < 0.01 ? 2 : 1)}% грузоподъёмности`));
+                    : `Доля спутника · ${fmt(share * 100, share < 0.01 ? 2 : 1)}%`));
             }
             if (rec.capacity_kg != null && rec.site && siteName() && rec.site !== siteName()) {
-                cap.append(el('span', 'lc-note other-site', `Цифра дана для площадки «${rec.site}»`));
+                cap.append(el('span', 'lc-note other-site', `Данные для площадки «${rec.site}»`));
             }
         }
         card.append(cap);
@@ -1113,7 +957,11 @@ function renderLauncherCards() {
 
 function selectLauncher(id) {
     selectedLauncher = id;
-    document.querySelectorAll('.launcher-card').forEach(c => c.classList.toggle('selected', c.dataset.id === id));
+    document.querySelectorAll('.launcher-card').forEach(c=>{
+        const active=c.dataset.id===id;
+        c.classList.toggle('selected', active);
+        c.setAttribute('aria-pressed', String(active));
+    });
     if (rocketsReady() && RocketScene.has(id)) RocketScene.show(id);
     renderRocketData(id);
     updateRocketButtons();
@@ -1147,13 +995,15 @@ function setupRocketScene() {
 
 function updateRocketButtons() {
     const all = document.getElementById('rocketAllBtn'), stages = document.getElementById('rocketStagesBtn');
-    if (!all || !stages || !rocketsReady()) return;
+    if (!all || !stages) return;
+    carrierView.sync();
+    if(!rocketsReady())return;
     all.classList.toggle('active', RocketScene.mode === 'all');
     stages.disabled = !selectedLauncher;
     stages.classList.toggle('active', RocketScene.exploded);
-    stages.textContent = RocketScene.exploded ? '↺ Собрать обратно' : '✂ Разобрать по ступеням';
-    setText('rocketCaption', RocketScene.mode === 'all' ? 'Все в одном масштабе · нажмите на ракету'
-        : RocketScene.exploded ? 'Нажмите на подпись, чтобы узнать о ступени' : 'Потяните, чтобы повернуть · колесо — приблизить');
+    stages.textContent = RocketScene.exploded ? 'Собрать обратно' : 'Разобрать по ступеням';
+    setText('rocketCaption', RocketScene.mode === 'all' ? 'Выберите ракету на модели или в списке'
+        : RocketScene.exploded ? 'Нажмите на подпись, чтобы узнать о ступени' : 'Потяните, чтобы повернуть модель');
 }
 
 function showAllRockets() {
@@ -1184,6 +1034,7 @@ function selectStage(key) {
         r.querySelector('.rk-stage-body').hidden = !on;
         r.querySelector('.rk-stage-head').setAttribute('aria-expanded', on);
     });
+    if(open)carrierView.stage(row);
     if (!rocketsReady()) return;
     if (open && RocketScene.mode === 'one' && !RocketScene.exploded) RocketScene.explode(true);
     RocketScene.highlight(open ? key : null);
@@ -1222,7 +1073,7 @@ function renderRocketData(id) {
 
     const rec = l.orbits[selectedOrbit];
     const otherSite = rec && rec.site && siteName() && rec.site !== siteName() ? ` Это цифра для площадки «${rec.site}»: для площадки «${siteName()}» в источниках её нет.` : '';
-    const orbit = el('p', 'rk-orbit' + (rec ? '' : ' none'), rec ? `Цифра для ${selectedOrbit}: ${rec.basis}${otherSite}` : `⛔ На ${selectedOrbit} не выводит. ${l.unreachable_note || ''}`);
+    const orbit = el('p', 'rk-orbit' + (rec ? '' : ' none'), rec ? `Цифра для ${selectedOrbit}: ${rec.basis}${otherSite}` : `На ${selectedOrbit} не выводит. ${l.unreachable_note || ''}`);
 
     const meta = el('dl', 'rk-meta');
     [['Старт', l.sites.join(', ')], ['Разгонный блок', l.upper_stage],
@@ -1305,14 +1156,7 @@ function updateCarrierSummary() {
     const fly = document.getElementById('carrierFlyBtn'), box = document.getElementById('carrierSummary');
     if (!fly || !box || !LAUNCH || !LAUNCH.enabled) return;
     fly.disabled = !selectedLauncher || !selectedDeployer;
-    if (!selectedLauncher) { box.innerHTML = '<p>👆 Выберите носитель, чтобы активировать запуск</p>'; return; }
-    const l = LAUNCH.launchers[selectedLauncher], d = LAUNCH.deployers[selectedDeployer];
-    const p = el('p');
-    p.append('✅ ', el('strong', '', l.short), ' + ', el('strong', '', d.short), ` → орбита ${selectedOrbit}`);
-    const warn = !d.fits.includes(currentSatelliteType) ? 'Выпускатель не подходит этому типу спутника.'
-        : !l.orbits[selectedOrbit] ? `Носитель не выводит на ${selectedOrbit}.` : '';
-    box.replaceChildren(p);
-    if (warn) box.append(el('p', 'carrier-warn', `⚠️ ${warn} Запуск не состоится, но сервер объяснит причину.`));
+    carrierView.summary(box);
 }
 
 // Окно с источниками: что за документ, когда проверено, на какой странице искать
@@ -1368,10 +1212,12 @@ async function launchSatellite() {
     stopCarrierScenes();
     document.getElementById('orbitScreen').style.display = 'none';
     document.getElementById('carrierScreen').style.display = 'none';
+    missionNav.enter(5);
     document.getElementById('launchScreen').style.display = 'flex';
     document.getElementById('launchResult').style.display = 'none';
     document.getElementById('launchScreen').classList.remove('has-result');
     document.getElementById('launchAnimation').style.display = 'block';
+    launchReport.stage();
     LaunchScene.start({orbit: selectedOrbit, type: currentSatelliteType});   // анимация выхода на орбиту
 
     // Запрос уходит сразу и идёт параллельно с анимацией
@@ -1391,15 +1237,15 @@ async function launchSatellite() {
         if (prev) prev.classList.remove('active');
         const d = document.createElement('div');
         d.className = 'launch-stage active';
-        if (failed) d.style.color = '#ff4444';
+        if (failed) d.classList.add('failed');
         d.textContent = text;
         stagesEl.appendChild(d);
     };
 
     const stageTexts = withCarrier
-        ? ['🔍 Проверка систем...', '⛽ Заправка...', `🚀 Старт: ${LAUNCH.launchers[selectedLauncher].short}...`,
-            `🧷 Отделение: ${LAUNCH.deployers[selectedDeployer].short}...`, '🌍 Выход на орбиту...']
-        : ['🔍 Проверка систем...', '⛽ Заправка...', '🚀 Запуск...', '🌍 Выход на орбиту...'];
+        ? ['Проверка систем', 'Заправка', `Старт · ${LAUNCH.launchers[selectedLauncher].short}`,
+            `Отделение · ${LAUNCH.deployers[selectedDeployer].short}`, 'Выход на орбиту']
+        : ['Проверка систем', 'Заправка', 'Запуск...', 'Выход на орбиту'];
     for (const text of stageTexts) {
         await sleep(600);
         pushStage(text);
@@ -1409,17 +1255,17 @@ async function launchSatellite() {
     const data = await resultPromise;
     LaunchScene.resolve(data);     // анимация завершается по реальному ответу сервера
     await sleep(600);
-    if (data.success) pushStage('✅ Спутник на орбите!');
-    else if (data.unavailable) pushStage('🔌 Нет связи с сервером', true);
-    else pushStage('❌ Запуск отменён', true);
+    if (data.success) pushStage('Спутник на орбите');
+    else if (data.unavailable) pushStage('Нет связи с сервером', true);
+    else pushStage('Запуск отменён', true);
 
     showResult(data);
 }
 
 // ============================================================
 //  ЭКРАН РЕЗУЛЬТАТА
-//  Разметка — в index.html (#launchResult, шаблоны #tplKpi и #tplModuleRow),
-//  оформление — в style.css. Здесь только заполнение данными.
+//  Разметка — в index.html (#launchResult, шаблон #tplModuleRow),
+//  панель отчёта — в results.js и results.css.
 //  Успех: слева итог и состав, справа похожий реальный спутник.
 //  Неудача: прежний компактный экран с кнопкой «Вернуться к сборке».
 // ============================================================
@@ -1443,40 +1289,6 @@ function fromTemplate(tplId, values) {
     return node;
 }
 
-function renderKpis(data) {
-    const d = data.details || {};
-    const dry = typeof d.fuel_mass === 'number' ? data.mass - d.fuel_mass : data.mass;
-    const rows = [
-        ['🌍 Орбита', selectedOrbit, `${fmt(orbitPresets[selectedOrbit].height / 1000, 0)} км`],
-        ['⚖️ Масса', `${fmt(data.mass)} кг`, d.fuel_mass > 0 ? `сухая ${fmt(dry)} + топливо ${fmt(d.fuel_mass)}` : 'без топлива'],
-        ['⚡ Баланс', `${data.energy >= 0 ? '+' : ''}${fmt(data.energy)} Вт`, marginText(d.margin_pct || 0), true],
-        ['☀️ Генерация', `${fmt(d.power_avg)} Вт`, 'средняя за виток'],
-        ['🚀 Скорость', `${fmt(d.velocity, 2)} км/с`, ''],
-        ['⏱️ Период', periodText(d.period), ''],
-        ['🌑 Тень', `${fmt(d.eclipse_min, 0)} мин`, 'за виток без Солнца'],
-        ['🔋 Батарея', `${fmt(d.battery_wh, 0)} Вт·ч`, `нужно ${fmt(d.battery_need_wh)} Вт·ч`, true]
-    ];
-    const L = data.launch;
-    if (L) {   // запуск: носитель и выпускатель (четыре карточки, чтобы сетка 4×3 осталась ровной)
-        const lau = LAUNCH && LAUNCH.launchers[L.launcher];
-        rows.push(
-            ['🚀 Носитель', L.launcher_short, [L.site_name ? `с космодрома ${L.site_name}` : '', lau ? lau.upper_stage : ''].filter(Boolean).join(' · ')],
-            ['🧷 Выпускатель', L.deployer_short, '', false, true],
-            ['📦 Грузоподъёмность', L.capacity_kg != null ? `${fmt(L.capacity_kg, 0)} кг` : 'нет цифры',
-                `на ${selectedOrbit} · ${KIND_RU[L.capacity_kind] || L.capacity_kind}`],
-            ['📊 Занято', L.share_pct != null ? `${fmt(L.share_pct, L.share_pct < 1 ? 2 : 1)}%` : '—',
-                L.share_pct != null ? 'массой вашего спутника' : 'цифры нет, но такие пуски были']
-        );
-    }
-    const box = document.getElementById('resultStats');
-    box.replaceChildren(...rows.map(([label, value, sub, good, text]) => {
-        const node = fromTemplate('tplKpi', {'kpi-label': label, 'kpi-value': value, 'kpi-sub': sub});
-        node.classList.toggle('good', !!good);
-        node.classList.toggle('txt', !!text);      // длинное название, а не число: можно переносить на вторую строку
-        return node;
-    }));
-}
-
 function renderModules() {
     const counts = {};
     installedModules.forEach(id => { counts[id] = (counts[id] || 0) + 1; });
@@ -1488,12 +1300,12 @@ function renderModules() {
         if (!ids.length) return;
         const head = document.createElement('div');
         head.className = 'result-category';
-        head.textContent = cat.label;
+        head.textContent = cat.label.replace(/^[^\p{L}\p{N}]+/u,'');
         nodes.push(head);
         ids.forEach(id => {
             const m = modulesDB[id], n = counts[id];
             dryMass += m.mass * n;
-            const tech = m.area > 0 ? `☀ ${fmt(m.area * n, 2)} м²` : m.capacity > 0 ? `🔋 ${fmt(m.capacity * n, 0)} Вт·ч`
+            const tech = m.area > 0 ? `${fmt(m.area * n, 2)} м²` : m.capacity > 0 ? `${fmt(m.capacity * n, 0)} Вт·ч`
                 : m.power > 0 ? `${fmt(m.power * n)} Вт` : '';
             const row = fromTemplate('tplModuleRow', {
                 'module-name': m.name, 'module-tech': tech, 'module-mass': `${fmt(m.mass * n, 2)} кг`
@@ -1511,7 +1323,7 @@ function renderModules() {
         });
     });
     list.replaceChildren(...nodes);
-    setText('resultModulesTotal', `${installedModules.length} мод. · ${fmt(dryMass, 2)} кг сухая`);
+    setText('resultModulesTotal', `Без топлива · ${fmt(dryMass, 2)} кг`);
 }
 
 function renderAnalog(a, data) {
@@ -1637,7 +1449,7 @@ function splitTopLevel(str) {
 function describeFailure(data) {
     const raw = String(data.message || '').replace(/^[^\p{L}\p{N}«"(]+/u, '').trim();
     const d = {kind: 'generic', title: 'Запуск невозможен', lead: raw || 'Сервер не подтвердил запуск.', items: [], meters: [],
-        hint: 'Вернитесь к сборке и посмотрите чек-лист готовности справа: он подскажет, чего не хватает.'};
+        hint: 'Вернитесь к сборке и посмотрите вкладку «Требования». Там указано, чего не хватает.'};
     let m;
 
     const f = data.failure;
@@ -1649,8 +1461,9 @@ function describeFailure(data) {
         d.carrier = true;
         if (f.kind === 'deployer_type') {
             const fitting = Object.keys(LAUNCH?.deployers || {}).filter(id => LAUNCH.deployers[id].fits.includes(currentSatelliteType));
-            Object.assign(d, {kind: 'deployer', title: 'Выпускатель не подходит спутнику',
-                hint: fitting.length ? `Для формата «${CLASS_RU[currentSatelliteType]}» подойдёт: ${names(fitting)}. Выберите его на экране носителя.`
+            Object.assign(d, {kind: 'deployer', title: 'Выпускатель не подходит к корпусу',
+                lead: LAUNCH?.deployers?.[f.deployer]?.mismatch || d.lead,
+                hint: fitting.length ? `Для этого корпуса выберите «${names(fitting)}».`
                     : 'Выберите другой выпускатель на экране носителя или соберите спутник другого типа.'});
         } else if (f.kind === 'deployer_mass') {
             Object.assign(d, {kind: 'deployer', title: 'Спутник тяжелее предела выпускателя',
@@ -1669,13 +1482,13 @@ function describeFailure(data) {
                 meters: meters('Масса спутника', 'Возможности носителя'),
                 hint: (can.length ? `Такую массу на ${f.orbit} поднимут: ${names(can)}. ` : '') + 'Выберите носитель мощнее или облегчите спутник.'});
         }
-        return d;   // пояснение (lead) — сама причина от сервера
+        return d;
     }
 
     if (data.unavailable) {
         Object.assign(d, {kind: 'offline', title: 'Нет связи с сервером',
             lead: 'Сервер расчёта не ответил, поэтому запуск не подтверждён. Сама сборка сохранена.',
-            hint: 'Подождите минуту, вернитесь к сборке и нажмите «Запустить» ещё раз.'});
+            hint: 'Проверьте соединение и повторите запуск с предыдущего шага.'});
     } else if (/Недостаточно энергии/i.test(raw)) {
         Object.assign(d, {kind: 'energy', title: 'Не хватает энергии',
             lead: 'Солнечные панели вырабатывают меньше энергии, чем тратит спутник, — на орбите он быстро «сядет».',
@@ -1717,7 +1530,7 @@ function describeFailure(data) {
         Object.assign(d, {kind: 'missing', title: orbit ? `Не хватает модулей для ${orbit}` : 'Не хватает модулей',
             lead: 'Для выхода на эту орбиту нужны обязательные системы. Пока не установлено:',
             items: splitTopLevel(raw.split(/не хватает:/i)[1].replace(/!\s*$/, '').trim()),
-            hint: 'Возьмите недостающее на складе: у каждого модуля есть кнопка «!» с описанием. Чек-лист готовности на экране сборки покажет, что ещё осталось.'});
+            hint: 'На экране сборки откройте «Требования» и добавьте недостающие модули из каталога.'});
     }
     return d;
 }
@@ -1728,8 +1541,11 @@ function renderFailure(data) {
     setText('failTitle', d.title);
     setText('failLead', d.lead);
     setText('failHint', d.hint);
-    document.getElementById('failCarrierBtn').hidden = !d.carrier;      // отказ запуска: сначала предлагаем сменить носитель
-    document.getElementById('failAssemblyBtn').className = d.carrier ? 'back-btn' : 'fly-btn';
+    document.getElementById('failCarrierBtn').hidden = !d.carrier && !(data.unavailable && LAUNCH?.enabled);
+    const fixDeployer = d.kind === 'deployer';
+    document.getElementById('failCarrierBtn').dataset.page = fixDeployer ? 'release' : 'rocket';
+    setText('failCarrierBtn', fixDeployer ? 'К выпускателю' : 'К носителю');
+    document.getElementById('failAssemblyBtn').className = d.carrier || (data.unavailable && LAUNCH?.enabled) ? 'back-btn' : 'fly-btn';
 
     const missing = document.getElementById('failMissing');
     missing.hidden = !d.items.length;
@@ -1783,14 +1599,7 @@ function renderFailure(data) {
 }
 
 function renderSuccess(data) {
-    const title = document.getElementById('resultTitle');
-    title.textContent = '🎉 Успешный запуск!';
-    title.style.color = '#00ff88';
-    // Переносы строк показывает CSS (white-space: pre-line) — HTML из ответа не вставляем
-    setText('resultMessage', data.message || '');
-    document.getElementById('resultModules').hidden = false;
-    document.getElementById('backToBuildBtn').hidden = true;
-    renderKpis(data);
+    launchReport.stats(data);
     renderModules();
     renderAnalog(data.analog, data);
 }
@@ -1802,6 +1611,7 @@ function showResult(data) {
         box.style.display = 'block';
         const screen = document.getElementById('launchScreen');
         screen.classList.add('has-result');
+        missionNav.finish(data.success);
         screen.scrollTop = 0;
         box.classList.toggle('is-success', !!data.success);
         box.classList.toggle('is-fail', !data.success);
@@ -1811,21 +1621,28 @@ function showResult(data) {
 
         if (data.success) renderSuccess(data);
         else renderFailure(data);
+        launchReport.present(data);
     }, 1000);
 }
 function returnToAssemblyAfterFailure() {
     LaunchScene.stop();
     document.getElementById('launchScreen').style.display = 'none';
+    if(selectedOrbit){
+        document.getElementById('telemetryOrbitSelect').value=selectedOrbit;
+        updateTelemetry();
+    }
     showAssembly(true);
-    selectedOrbit = null;
     setTimeout(resize3D, 100);
 }
 
 // Отказ запуска (не тот выпускатель, носитель не тянет массу): возвращаемся на экран носителя с прежним выбором
 function returnToCarrierAfterFailure() {
+    missionNav.enter(4);
     LaunchScene.stop();
     document.getElementById('launchScreen').style.display = 'none';
     document.getElementById('carrierScreen').style.display = 'flex';
+    const page = document.getElementById('failCarrierBtn').dataset.page;
+    document.querySelector('[data-bay="'+page+'"]')?.click();
     renderLauncherCards();
     if (window.DeployerScene) DeployerScene.start();
     if (window.RocketScene) RocketScene.start();
@@ -1833,6 +1650,8 @@ function returnToCarrierAfterFailure() {
 }
 
 function resetAll() {
+    missionNav.rememberHull(null);
+
     stopCarrierScenes();
     if (window.Cosmo) Cosmo.close();
     selectedSite = null;
@@ -1843,6 +1662,7 @@ function resetAll() {
     clearSatellite();
     selectedOrbit = null;
     currentSatelliteType = null;
+    missionNav.enter(0);
     updateTelemetry();
     document.getElementById('launchScreen').style.display = 'none';
     showAssembly(false);
@@ -1870,3 +1690,4 @@ document.addEventListener('visibilitychange', () => {
         window.RocketScene?.start();
     }
 });
+

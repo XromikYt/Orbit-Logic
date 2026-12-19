@@ -4,15 +4,43 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Orbit Logic - Конструктор Спутника</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='25' stroke='%23131922' stroke-width='11' fill='white'/%3E%3Ccircle cx='53' cy='16' r='10' fill='%23ef3443'/%3E%3C/svg%3E">
     <!-- Шрифты экрана результата: Exo 2 — заголовки, Inter — текст, JetBrains Mono — числа (все с кириллицей).
          Без интернета подставятся системные Segoe UI и Consolas — вёрстка не ломается -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+
+
+
     <link rel="stylesheet" href="style.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="three.min.js"></script>
+<link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="mission.css">
+<link rel="stylesheet" href="space.css">
+<link rel="stylesheet" href="requirements.css">
+<link rel="stylesheet" href="parts.css">
+<link rel="stylesheet" href="telemetry.css">
+<link rel="stylesheet" href="modules-ui.css">
+<link rel="stylesheet" href="hulls.css">
+<link rel="stylesheet" href="orbits.css">
+<link rel="stylesheet" href="cosmodromes.css">
+<link rel="stylesheet" href="carrier.css">
+<link rel="stylesheet" href="results.css">
+<link rel="stylesheet" href="interface.css">
 </head>
 <body>
+<header class="mission">
+    <div class="identity">
+        <button id="missionBack" aria-label="Назад" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+        <!-- Место для фирменного знака -->
+    </div>
+    <nav aria-label="Этапы миссии"><ol id="route"></ol></nav>
+    <div class="mission-action">
+        <span id="missionStatus" role="status"></span>
+        <button id="resumeBuild" class="advance" onclick="missionNav.resume()" disabled hidden>К сборке<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+        <button id="toOrbit" class="advance" onclick="showOrbitScreen()" disabled hidden>Выбрать орбиту<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+        <button id="flyBtn" class="advance" onclick="proceedFromOrbit()" disabled hidden>К космодрому<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+        <button id="toCarrier" class="advance" onclick="Cosmo.confirmSite()" disabled hidden>К носителю<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+        <button id="carrierFlyBtn" aria-describedby="carrierSummary" class="advance" onclick="launchSatellite()" disabled hidden>Запустить<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+    </div>
+</header>
 
     <!-- Общие заготовки для иллюстраций на карточках типов и орбит.
          Картинки нарисованы прямо в странице: не зависят от чужих сайтов и работают без интернета -->
@@ -125,313 +153,295 @@
     </div>
 
     <!-- ЭКРАН ВЫБОРА ТИПА СПУТНИКА -->
-    <div id="typeScreen" class="type-screen">
-        <div class="type-header">
-            <h1>🛰️ ВЫБЕРИТЕ ТИП СПУТНИКА</h1>
-            <p>Каждый тип имеет уникальную конструкцию, набор модулей и задачи</p>
+    <section id="typeScreen" aria-labelledby="hullTitle">
+      <div class="hull-page">
+        <div class="hull-heading">
+          <div>
+            <h1 id="hullTitle">Выберите корпус</h1>
+            <p>От корпуса зависят набор модулей, допустимая масса и выбор орбиты.</p>
+          </div>
+          <button type="button" id="compareHulls" aria-haspopup="dialog" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/></svg>
+            Сравнить модули
+          </button>
         </div>
-        <div class="type-cards">
-            <!-- CubeSat -->
-            <div class="type-card" data-type="cubesat" onclick="selectSatelliteType('cubesat', this)">
-                <div class="type-image cubesat-bg">
-                    <svg class="card-art" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" role="img" aria-label="CubeSat 3U с раскрытыми солнечными панелями">
-                        <use href="#caBack"/><use href="#caLimb"/>
-                        <g class="ca-float">
-                            <!-- антенны -->
-                            <g stroke="#dfe7f2" stroke-width="1.3" stroke-linecap="round">
-                                <line x1="168" y1="42" x2="168" y2="14"/><line x1="160" y1="140" x2="150" y2="166"/>
-                            </g>
-                            <!-- левая и правая панели продолжают плоскости граней -->
-                            <path d="M168 48 L124 26 L124 106 L168 128 Z" fill="url(#caCells)" stroke="#9cc0ff" stroke-width=".8"/>
-                            <path d="M208 48 L252 26 L252 106 L208 128 Z" fill="url(#caCells)" stroke="#9cc0ff" stroke-width=".8"/>
-                            <g stroke="#c9d6e8" stroke-width=".7" opacity=".7">
-                                <line x1="146" y1="37" x2="146" y2="117"/><line x1="230" y1="37" x2="230" y2="117"/>
-                            </g>
-                            <!-- корпус 3U -->
-                            <path d="M188 38 L208 48 L188 58 L168 48 Z" fill="#c9d6e8"/>
-                            <path d="M168 48 L188 58 L188 140 L168 130 Z" fill="url(#caCells)"/>
-                            <path d="M188 58 L208 48 L208 130 L188 140 Z" fill="url(#caCells)" opacity=".75"/>
-                            <g fill="none" stroke="#e6edf7" stroke-width="1.4" stroke-linejoin="round">
-                                <path d="M168 48 L188 38 L208 48 L208 130 L188 140 L168 130 Z"/><path d="M168 48 L188 58 L208 48 M188 58 V140"/>
-                            </g>
-                            <g fill="none" stroke="#e6edf7" stroke-width=".9" opacity=".8">
-                                <path d="M168 75 L188 85 L208 75"/><path d="M168 102 L188 112 L208 102"/>
-                            </g>
-                            <circle cx="178" cy="66" r="2.6" fill="#0b0d17" stroke="#9fb0c8" stroke-width=".8"/>
-                        </g>
-                        <text class="ca-label" x="14" y="22">3U · 10×10×30 см</text>
-                    </svg>
-                </div>
-                <div class="type-info">
-                    <h2>CUBESAT</h2>
-                    <h3>Кубический нано-спутник</h3>
-                    <div class="type-stats">
-                        <div class="type-stat" data-stat="max_mass"><span class="stat-icon">⚖️</span> Макс. масса: 6 кг</div>
-                        <div class="type-stat" data-stat="modules"><span class="stat-icon">📦</span> 14 модулей</div>
-                        <div class="type-stat"><span class="stat-icon">🎯</span> IoT, образование, эксперименты</div>
-                    </div>
-                    <p class="type-desc">Компактный формат 3U: 10×10×30 см и до 6 кг. Идеален для студенческих проектов и легких научных нагрузок.</p>
-                    <button class="select-type-btn">Выбрать</button>
-                </div>
+        <div class="hull-grid">
+          <article class="hull-card" data-type="cubesat">
+            <div class="hull-art">
+              <div class="hull-guide" aria-hidden="true"></div>
+              <img src="img/previews/hull-cubesat.webp" width="1080" height="680" alt="" draggable="false">
+              <span class="hull-current" hidden></span>
             </div>
-            <!-- Cylindrical -->
-            <div class="type-card" data-type="cylindrical" onclick="selectSatelliteType('cylindrical', this)">
-                <div class="type-image cylindrical-bg">
-                    <svg class="card-art" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Цилиндрический спутник с панелями и антенной-тарелкой">
-                        <use href="#caBack"/><use href="#caLimb"/>
-                        <g transform="translate(0 12)"><g class="ca-float">
-                            <!-- штанги и солнечные крылья -->
-                            <g stroke="#c9d6e8" stroke-width="1.6"><line x1="170" y1="88" x2="150" y2="88"/><line x1="222" y1="88" x2="242" y2="88"/></g>
-                            <path d="M150 70 L104 62 L104 114 L150 106 Z" fill="url(#caCells)" stroke="#9cc0ff" stroke-width=".8"/>
-                            <path d="M242 70 L288 62 L288 114 L242 106 Z" fill="url(#caCells)" stroke="#9cc0ff" stroke-width=".8"/>
-                            <!-- сопло -->
-                            <path d="M188 128 L204 128 L212 148 L180 148 Z" fill="url(#caSteel)" stroke="#2b3448" stroke-width=".6"/>
-                            <ellipse cx="196" cy="148" rx="16" ry="3.5" fill="#1a2030"/>
-                            <!-- корпус: золотая плёнка, пояс солнечных элементов -->
-                            <rect x="170" y="48" width="52" height="78" fill="url(#caGold)"/>
-                            <rect x="170" y="64" width="52" height="40" fill="url(#caCells)"/>
-                            <g stroke="#0a1430" stroke-width="1"><line x1="180" y1="64" x2="180" y2="104"/><line x1="190" y1="64" x2="190" y2="104"/><line x1="202" y1="64" x2="202" y2="104"/><line x1="212" y1="64" x2="212" y2="104"/></g>
-                            <rect x="170" y="64" width="52" height="40" fill="url(#caSteel)" opacity=".18"/>
-                            <ellipse cx="196" cy="126" rx="26" ry="7" fill="#7a5a18"/>
-                            <ellipse cx="196" cy="48" rx="26" ry="7" fill="#dfe7f2" stroke="#8f9db3" stroke-width=".8"/>
-                            <!-- антенна-тарелка -->
-                            <line x1="196" y1="48" x2="196" y2="30" stroke="#dfe7f2" stroke-width="1.6"/>
-                            <path d="M176 22 Q196 42 216 22 Z" fill="url(#caMetal)"/>
-                            <ellipse cx="196" cy="22" rx="20" ry="4.5" fill="#eef3fa" stroke="#9fb0c8" stroke-width=".7"/>
-                            <circle cx="196" cy="24" r="2" fill="#ff8a3d"/>
-                        </g></g>
-                        <text class="ca-label" x="14" y="22">цилиндр · 2 крыла</text>
-                    </svg>
-                </div>
-                <div class="type-info">
-                    <h2>КЛАССИКА</h2>
-                    <h3>Цилиндрический спутник</h3>
-                    <div class="type-stats">
-                        <div class="type-stat" data-stat="max_mass"><span class="stat-icon">⚖️</span> Макс. масса: 150 кг</div>
-                        <div class="type-stat" data-stat="modules"><span class="stat-icon">📦</span> 18 модулей</div>
-                        <div class="type-stat"><span class="stat-icon">🎯</span> Связь, наблюдение Земли</div>
-                    </div>
-                    <p class="type-desc">Классический цилиндр с большими панелями. Мощный и универсальный аппарат для серьезных миссий.</p>
-                    <button class="select-type-btn">Выбрать</button>
-                </div>
+            <div class="hull-body">
+              <h2>CubeSat 3U</h2>
+              <p>Для первого запуска, съёмки Земли и передачи данных с датчиков.</p>
+              <dl>
+                <div><dt>Максимальная масса</dt><dd data-stat="max_mass">—</dd></div>
+                <div><dt>Видов модулей</dt><dd data-stat="modules">—</dd></div>
+                <div><dt>Орбиты</dt><dd data-stat="orbits">—</dd></div>
+              </dl>
+              <button type="button" onclick="selectSatelliteType('cubesat')">
+                <span class="hull-action">Выбрать</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+              </button>
             </div>
-            <!-- Spherical -->
-            <div class="type-card" data-type="spherical" onclick="selectSatelliteType('spherical', this)">
-                <div class="type-image spherical-bg">
-                    <svg class="card-art" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Сферический спутник с четырьмя штыревыми антеннами">
-                        <use href="#caBack"/><use href="#caLimb"/>
-                        <g class="ca-float">
-                            <!-- четыре штыревые антенны, отведённые назад -->
-                            <g stroke="#dfe7f2" stroke-width="1.5" stroke-linecap="round">
-                                <line x1="206" y1="96" x2="112" y2="150"/><line x1="206" y1="96" x2="104" y2="128"/>
-                                <line x1="206" y1="96" x2="132" y2="166"/><line x1="206" y1="96" x2="122" y2="160"/>
-                            </g>
-                            <!-- полированный шар -->
-                            <circle cx="214" cy="84" r="38" fill="url(#caMetal)"/>
-                            <ellipse cx="214" cy="84" rx="38" ry="9" fill="none" stroke="#5b6880" stroke-width="1.2" opacity=".85"/>
-                            <ellipse cx="200" cy="66" rx="12" ry="7" fill="#fff" opacity=".45"/>
-                            <circle cx="214" cy="84" r="38" fill="none" stroke="#7fe9ff" stroke-width=".8" opacity=".5"/>
-                        </g>
-                        <text class="ca-label" x="14" y="22">шар · 4 антенны-штыря</text>
-                    </svg>
-                </div>
-                <div class="type-info">
-                    <h2>РЕТРО</h2>
-                    <h3>Сферический научный</h3>
-                    <div class="type-stats">
-                        <div class="type-stat" data-stat="max_mass"><span class="stat-icon">⚖️</span> Макс. масса: 85 кг</div>
-                        <div class="type-stat" data-stat="modules"><span class="stat-icon">📦</span> 19 модулей</div>
-                        <div class="type-stat"><span class="stat-icon">🎯</span> Фундаментальная наука</div>
-                    </div>
-                    <p class="type-desc">Металлический шар с длинными антеннами. Стиль Спутника-1 для фундаментальных научных миссий.</p>
-                    <button class="select-type-btn">Выбрать</button>
-                </div>
+          </article>
+          <article class="hull-card" data-type="cylindrical">
+            <div class="hull-art">
+              <div class="hull-guide" aria-hidden="true"></div>
+              <img src="img/previews/hull-cylindrical.webp" width="1080" height="680" alt="" draggable="false">
+              <span class="hull-current" hidden></span>
             </div>
+            <div class="hull-body">
+              <h2>Цилиндр</h2>
+              <p>Для спутниковой связи и наблюдения за Землёй с камерой HD.</p>
+              <dl>
+                <div><dt>Максимальная масса</dt><dd data-stat="max_mass">—</dd></div>
+                <div><dt>Видов модулей</dt><dd data-stat="modules">—</dd></div>
+                <div><dt>Орбиты</dt><dd data-stat="orbits">—</dd></div>
+              </dl>
+              <button type="button" onclick="selectSatelliteType('cylindrical')">
+                <span class="hull-action">Выбрать</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+              </button>
+            </div>
+          </article>
+          <article class="hull-card" data-type="spherical">
+            <div class="hull-art">
+              <div class="hull-guide" aria-hidden="true"></div>
+              <img src="img/previews/hull-spherical.webp" width="1080" height="680" alt="" draggable="false">
+              <span class="hull-current" hidden></span>
+            </div>
+            <div class="hull-body">
+              <h2>Сфера</h2>
+              <p>Для измерения радиации, магнитного поля и температуры.</p>
+              <dl>
+                <div><dt>Максимальная масса</dt><dd data-stat="max_mass">—</dd></div>
+                <div><dt>Видов модулей</dt><dd data-stat="modules">—</dd></div>
+                <div><dt>Орбиты</dt><dd data-stat="orbits">—</dd></div>
+              </dl>
+              <button type="button" onclick="selectSatelliteType('spherical')">
+                <span class="hull-action">Выбрать</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+              </button>
+            </div>
+          </article>
         </div>
-    </div>
-
+      </div>
+      <dialog id="compareDialog" aria-labelledby="compareTitle">
+        <div class="compare-head">
+          <h2 id="compareTitle">Модули по корпусам</h2>
+          <button type="button" aria-label="Закрыть" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+        </div>
+        <div id="compareFilters" role="group" aria-label="Раздел каталога"></div>
+        <div id="compareList" aria-live="polite"></div>
+      </dialog>
+    </section>
     <!-- ГЛАВНЫЙ ЭКРАН СБОРКИ -->
-    <div id="mainScreen" class="app-container" style="display: none;">
-        <div class="column warehouse" id="warehouseColumn"></div>
+    <div id="mainScreen" data-view="catalog" class="app-container" style="display: none;">
+        
 
-        <div class="column assembly-zone">
-            <h2>🛠️ Зона сборки</h2>
-            <div class="satellite-3d-container" id="satellite3d"></div>
-            <div class="assembly-hint">
-                <p>💡 Перетащите модуль на спутник — он примагнитится к нужной зоне</p>
-                <p>🖱️ Двойной клик по модулю на спутнике — удалить</p>
-            </div>
-        </div>
-
-        <div class="column telemetry">
-            <h2>📊 Телеметрия</h2>
-
-            <div class="orbit-selector tele-orbit">
-                <label for="telemetryOrbitSelect">Считать для орбиты</label>
-                <select id="telemetryOrbitSelect" onchange="updateTelemetry()">
-                    <option value="LEO">LEO (400 км)</option>
-                    <option value="MEO">MEO (20 200 км)</option>
-                    <option value="GEO">GEO (35 786 км)</option>
-                </select>
-            </div>
-
-            <!-- Масса: сухая + топливо против лимита типа -->
-            <section class="tele-card" id="teleMass">
-                <div class="tele-head"><span>⚖️ Масса</span><span class="tele-note" id="massLimit"></span></div>
-                <div class="tele-value" id="totalMass">0 кг</div>
-                <div class="tele-bar" title="Шкала до лимита массы типа"><i id="massBar"></i></div>
-                <div class="tele-sub" id="fuelMass">—</div>
-            </section>
-
-            <!-- Энергия: средняя генерация за виток против потребления -->
-            <section class="tele-card" id="teleEnergy">
-                <div class="tele-head"><span>⚡ Энергобаланс</span><span class="tele-note">за виток</span></div>
-                <div class="tele-value" id="totalEnergy">0 Вт</div>
-                <div class="tele-bar" title="Какую часть генерации съедает потребление"><i id="energyBar"></i></div>
-                <div class="tele-sub" id="solarPower">—</div>
-            </section>
-
-            <!-- Батарея: хватит ли ёмкости, пока спутник в тени Земли -->
-            <section class="tele-card" id="teleBattery">
-                <div class="tele-head"><span>🔋 Батарея на тень</span><span class="tele-note" id="eclipseInfo">—</span></div>
-                <div class="tele-value" id="batteryInfo">—</div>
-                <div class="tele-bar" title="Установленная ёмкость относительно нужной (запас 25%, разряд до 80%)"><i id="batteryBar"></i></div>
-                <div class="tele-sub" id="batteryNeed">—</div>
-            </section>
-
-            <div class="tele-mini">
-                <div><span>🚀 Скорость</span><b id="orbitalVelocity">—</b></div>
-                <div><span>⏱️ Период</span><b id="orbitalPeriod">—</b></div>
-                <div><span>📦 Модулей</span><b id="totalModules">0</b></div>
-            </div>
-
-            <!-- Предварительная проверка: те же правила, что на сервере -->
-            <section class="tele-checks">
-                <div class="tele-checks-title">Готовность к <span id="checkOrbit">LEO</span></div>
-                <ul id="teleChecks"></ul>
-                <div class="tele-checks-note">Окончательно проверяет сервер при запуске</div>
-            </section>
-
-            <button class="launch-btn" onclick="showOrbitScreen()">🚀 ЗАПУСТИТЬ</button>
-        </div>
+<nav class="switches" aria-label="Панели сборки">
+ <button data-panel="catalog" aria-pressed="true">Каталог</button>
+ <button data-panel="aboard" aria-pressed="false">Состав <span id="qty">0</span></button>
+ <button data-panel="requirements" aria-pressed="false">Требования</button>
+ <button data-panel="data" aria-pressed="false" aria-label="Телеметрия">Данные</button>
+</nav>
+<aside id="warehouseColumn" aria-label="Каталог модулей">
+ <div class="catalogTools">
+  <label class="findModule">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg>
+   <input type="search" placeholder="Поиск модулей" id="partSearch" autocomplete="off" aria-label="Поиск модулей">
+  </label>
+  <div class="catalogOptions">
+   <label class="categoryPicker"><select id="partType" aria-label="Категория модулей"></select></label>
+   <button id="partNeed" aria-pressed="false">Нужны для LEO</button>
+  </div>
+  <div class="catalog-filter" hidden><strong></strong><button>Все модули ×</button></div>
+ </div>
+ <div id="partList"></div>
+ <div id="noParts" hidden><strong>Ничего не найдено</strong><button>Сбросить фильтры</button></div>
+</aside>
+<aside id="aboard" aria-label="Установленные модули">
+ <div id="draftControls"><button id="saveParts">Сохранить</button><button id="loadParts">Загрузить</button><small></small></div>
+</aside>
+<aside id="requirements" aria-label="Требования к сборке">
+  <div class="reqHead"><strong id="reqOrbit"></strong><span id="reqCount" aria-live="polite"></span></div>
+  <div class="reqTrack"><div id="reqProgress"></div></div>
+  <div id="reqSummary" role="status"></div>
+  <ul id="reqList"></ul>
+  <p>Проверка сборки для выбранной орбиты. Совместимость с носителем и выпускателем проверяется при запуске.</p>
+ </aside>
+ <section class="studio">
+ <div class="caption"><small>Сборка спутника</small><h1 id="hull"></h1></div>
+ <canvas id="starField" aria-hidden="true"></canvas>
+ <div class="optics" aria-hidden="true"><div></div></div>
+ <div id="satellite3d" aria-label="Модель спутника"></div>
+ <div class="history" role="group" aria-label="История сборки">
+  <button id="undoPart" title="Отменить (Ctrl+Z)" aria-label="Отменить действие" disabled><svg viewBox="0 0 24 24"><path d="m9 5-6 6 6 6M4 11h10q7 0 7 8"/></svg></button>
+  <button id="redoPart" title="Повторить (Ctrl+Shift+Z)" aria-label="Повторить действие" disabled><svg viewBox="0 0 24 24"><path d="m15 5 6 6-6 6m5-6H10q-7 0-7 8"/></svg></button>
+ </div>
+ <div id="partTip" hidden></div><div id="mountTarget" hidden></div>
+ <div id="partNotice" role="status"></div>
+ <div id="partDock" hidden>
+  <button id="partDetails" title="Характеристики модуля"><img alt=""><span><strong></strong><small></small></span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg></button>
+  <button id="takeOff" title="Снять выбранный модуль (Delete)">Снять</button>
+  <button id="closePart" aria-label="Снять выделение" title="Закрыть (Esc)"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+ </div>
+ <button id="expandView" title="На весь экран" aria-label="На весь экран" aria-pressed="false">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path class="expand-icon" d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6M5 5l5 5m4 4 5 5M19 5l-5 5m-4 4-5 5"/><path class="shrink-icon" d="M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3"/></svg>
+ </button>
+ <svg id="axisView" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="2" fill="#ddd"/></svg>
+ <div class="tools">
+  <button id="rotate" aria-label="Автовращение" aria-pressed="true" title="Автовращение"><svg viewBox="0 0 24 24"><path d="M18 5a9 9 0 1 0 3 8M18 1v5h-5"/></svg></button>
+  <button id="closer" aria-label="Приблизить"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+  <button id="farther" aria-label="Отдалить"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+  <button id="fit" title="Исходный вид" aria-label="Исходный вид"><svg viewBox="0 0 24 24"><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/><circle cx="12" cy="12" r="7"/></svg></button>
+ </div>
+ <div class="hint">Перетащите модуль на спутник или нажмите «+»</div>
+</section>
+<aside class="instruments" aria-label="Телеметрия">
+  <div class="tmTitle"><h2>Телеметрия</h2><button id="goChecks" title="Открыть требования к сборке">Требования</button></div>
+  <div class="tmOrbit">
+    <label for="telemetryOrbitSelect">Орбита расчёта</label>
+    <select id="telemetryOrbitSelect" onchange="updateTelemetry()">
+      <option value="LEO">LEO · 400 км</option>
+      <option value="MEO">MEO · 20 200 км</option>
+      <option value="GEO">GEO · 35 786 км</option>
+    </select>
+  </div>
+  <section class="tmMetric" id="teleMass">
+    <h3><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5.5" r="3"/><path d="M6 9h12l3 12H3Z"/></svg>Стартовая масса</h3>
+    <div class="tmRead"><strong id="totalMass"></strong><span id="massLimit"></span></div>
+    <div class="tmScale tmStack" aria-hidden="true"><i id="massBar"></i><i id="fuelBar"></i></div>
+    <div class="tmPair"><span>Сухая <b id="dryMass"></b></span><span>Топливо <b id="fuelMass"></b></span></div>
+    <p id="massAlert" class="tmWarning" hidden></p>
+  </section>
+  <section class="tmMetric" id="teleEnergy">
+    <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-12h-7Z"/></svg>Энергобаланс</h3>
+    <div class="tmRead"><strong id="totalEnergy"></strong><span id="powerStatus"></span></div>
+    <div class="tmPower"><span>Выработка</span><div class="tmScale" aria-hidden="true"><i id="energyBar"></i></div><b id="solarPower"></b>
+     <span>Потребление</span><div class="tmScale" aria-hidden="true"><i id="loadBar"></i></div><b id="busDraw"></b></div>
+    <p class="tmAdvice" id="powerAdvice" hidden></p>
+  </section>
+  <section class="tmMetric" id="teleBattery">
+    <h3><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="17" height="12" rx="2"/><path d="M22 10v4M6 10v4m4-4v4"/></svg>Аккумулятор</h3>
+    <div class="tmRead"><strong id="batteryInfo"></strong><span id="batteryStatus"></span></div>
+    <div class="tmScale tmCells" aria-hidden="true"><i id="batteryBar"></i></div>
+    <div class="tmPair"><span id="eclipseInfo"></span><span>Нужно <b id="batteryNeed"></b></span></div>
+    <p class="tmAdvice" id="batteryAdvice" hidden></p>
+  </section>
+  <div class="tmFacts">
+    <div><span>Скорость</span><b id="orbitalVelocity"></b></div>
+    <div><span>Период</span><b id="orbitalPeriod"></b></div>
+    <div><span>Модулей</span><b id="totalModules"></b></div>
+  </div>
+  <button id="mathOpen" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.5 2.6C12 12.4 12 13 12 14m0 3v.1"/></svg>Как это рассчитывается?</button>
+</aside>
+</div>
+<section id="orbitScreen" aria-labelledby="orbitTitle" style="display:none">
+  <div class="flight-page">
+    <div class="flight-heading">
+      <h1 id="orbitTitle">Выбор орбиты</h1>
+      <div id="flightHull"><img alt=""><span></span></div>
     </div>
-
-    <!-- ЭКРАН ВЫБОРА ОРБИТЫ -->
-    <div id="orbitScreen" class="orbit-screen" style="display: none;">
-        <div class="orbit-header">
-            <h1>🌍 Выберите орбиту для запуска</h1>
-            <p>Ваш спутник готов! Куда отправим?</p>
+    <div class="flight-layout">
+      <section class="flight-panel" aria-label="Сравнение орбит">
+        <div id="trajectory">
+          <div class="scale-choice" role="group" aria-label="Масштаб расстояний">
+            <button type="button" aria-pressed="true" id="diagramMode">Схема</button>
+            <button type="button" aria-pressed="false" id="scaleMode">В масштабе</button>
+          </div>
+          <button type="button" id="orbitPause" aria-label="Приостановить движение">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path class="stop-move" d="M8 5v14M16 5v14"/><path class="start-move" d="M7 4v16l12-8z"/></svg>
+          </button>
+          <svg id="orbitDiagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 690 432" aria-hidden="true">
+            <defs>
+              <radialGradient id="skyHalo"><stop offset=".76" stop-color="#489bff" stop-opacity=".5"/><stop offset=".82" stop-color="#3283fe" stop-opacity=".16"/><stop offset="1" stop-color="#286aff" stop-opacity="0"/></radialGradient>
+              <radialGradient id="blueAir"><stop stop-color="#20529a"/><stop offset=".94" stop-color="#0e264a"/><stop offset="1" stop-color="#91cfff"/></radialGradient>
+              <radialGradient id="sunrise">
+                <stop offset="0" stop-color="#fff"/><stop offset=".045" stop-color="#f2fcff"/>
+                <stop offset=".09" stop-color="#8edfff" stop-opacity=".85"/><stop offset=".24" stop-color="#4999ff" stop-opacity=".46"/>
+                <stop offset="1" stop-color="#1166ff" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="beam"><stop stop-color="#499dff" stop-opacity="0"/><stop offset=".5" stop-color="#c1ecff"/><stop offset="1" stop-color="#499dff" stop-opacity="0"/></linearGradient>
+              <linearGradient id="horizon" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="white"/><stop offset=".48" stop-color="#6fbfff"/><stop offset="1" stop-color="#2265ad"/></linearGradient>
+            </defs>
+            <g transform="translate(345 216)">
+              <g id="behindEarth"></g>
+              <g id="orbitEarth">
+                <circle r="1.30" fill="url(#skyHalo)"/><circle r=".998" fill="url(#blueAir)"/>
+                <image id="staticPlanet" x="-1" y="-1" width="2" height="2" href="img/earth/orbit-view.webp"/>
+                <foreignObject x="-500" y="-500" width="1000" height="1000" transform="scale(.002)">
+                  <canvas xmlns="http://www.w3.org/1999/xhtml" id="mapPlanet" width="512" height="512" style="visibility:hidden;width:100%;height:100%"></canvas>
+                </foreignObject>
+                <circle r="1" fill="none" stroke="url(#horizon)" stroke-width="1.25" vector-effect="non-scaling-stroke"/>
+                <g transform="translate(-.612 -.793)" class="limb-flare">
+                  <circle r=".71" fill="url(#sunrise)"/>
+                  <ellipse rx="1.35" ry=".008" fill="url(#beam)"/>
+                  <ellipse rx=".63" ry=".018" fill="url(#beam)" opacity=".55"/>
+                  <ellipse rx=".21" ry=".004" fill="url(#beam)" transform="rotate(84)"/>
+                </g>
+              </g>
+              <g id="beforeEarth"></g>
+              <g id="orbitLabels"></g>
+            </g>
+          </svg>
+          <span class="time-note" id="orbitTime"></span>
         </div>
-        <div class="orbit-cards">
-            <div class="orbit-card" onclick="selectOrbit('LEO', this)">
-                <div class="orbit-image leo-bg">
-                    <svg class="card-art" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Орбита LEO в масштабе рядом с Землёй">
-                        <use href="#caBack"/>
-                        <g transform="rotate(-12 160 92)">
-                            <ellipse class="ca-orbit" cx="160" cy="92" rx="87.6" ry="26.3"/>
-                            <ellipse class="ca-orbit" cx="160" cy="92" rx="139" ry="41.7"/>
-                            <ellipse class="ca-orbit-on" cx="160" cy="92" rx="22.3" ry="6.7"/>
-                            <!-- спутник за Землёй (вторая половина витка): Земля нарисована поверх и закрывает его -->
-                            <g opacity="0"><use href="#caSat" transform="scale(0.5)"/><animateMotion dur="3s" repeatCount="indefinite" path="M182.3 92 A22.3 6.7 0 0 1 137.7 92 A22.3 6.7 0 0 1 182.3 92"/><animate attributeName="opacity" values="0;1" keyTimes="0;.5" calcMode="discrete" dur="3s" repeatCount="indefinite"/></g>
-                        </g>
-                        <use href="#caEarth" x="160" y="92"/>
-                        <g transform="rotate(-12 160 92)">
-                            <path class="ca-orbit-on" d="M182.3 92 A22.3 6.7 0 0 1 137.7 92"/>
-                            <!-- спутник перед Землёй (первая половина витка) -->
-                            <g><use href="#caSat" transform="scale(0.5)"/><animateMotion dur="3s" repeatCount="indefinite" path="M182.3 92 A22.3 6.7 0 0 1 137.7 92 A22.3 6.7 0 0 1 182.3 92"/><animate attributeName="opacity" values="1;0" keyTimes="0;.5" calcMode="discrete" dur="3s" repeatCount="indefinite"/></g>
-                        </g>
-                        <text class="ca-label" x="14" y="22">h = 400 км · виток ≈ 92 мин</text>
-                        <text class="ca-note" x="306" y="170" text-anchor="end">Земля и орбиты в одном масштабе</text>
-                    </svg>
-                </div>
-                <div class="orbit-info">
-                    <h2>LEO</h2>
-                    <h3>Низкая околоземная орбита</h3>
-                    <div class="orbit-stats">
-                        <div class="orbit-stat"><span class="stat-icon">📏</span> Высота: 200–2 000 км</div>
-                        <div class="orbit-stat"><span class="stat-icon">⏱️</span> Период: ~90 мин</div>
-                        <div class="orbit-stat"><span class="stat-icon">📡</span> Низкая задержка связи</div>
-                    </div>
-                    <p class="orbit-desc">Идеально для наблюдения Земли, МКС, спутников связи Starlink.</p>
-                    <div class="orbit-requirements">Требования: солнечная панель, антенна, прибор, аккумулятор</div>
-                </div>
-            </div>
-            <div class="orbit-card" onclick="selectOrbit('MEO', this)">
-                <div class="orbit-image meo-bg">
-                    <svg class="card-art" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Орбита MEO в масштабе рядом с Землёй">
-                        <use href="#caBack"/>
-                        <g transform="rotate(-12 160 92)">
-                            <ellipse class="ca-orbit" cx="160" cy="92" rx="22.3" ry="6.7"/>
-                            <ellipse class="ca-orbit" cx="160" cy="92" rx="139" ry="41.7"/>
-                            <ellipse class="ca-orbit-on" cx="160" cy="92" rx="87.6" ry="26.3"/>
-                            <!-- спутник за Землёй (вторая половина витка): Земля нарисована поверх и закрывает его -->
-                            <g opacity="0"><use href="#caSat" transform="scale(0.8)"/><animateMotion dur="9s" repeatCount="indefinite" path="M247.6 92 A87.6 26.3 0 0 1 72.4 92 A87.6 26.3 0 0 1 247.6 92"/><animate attributeName="opacity" values="0;1" keyTimes="0;.5" calcMode="discrete" dur="9s" repeatCount="indefinite"/></g>
-                        </g>
-                        <use href="#caEarth" x="160" y="92"/>
-                        <g transform="rotate(-12 160 92)">
-                            <path class="ca-orbit-on" d="M247.6 92 A87.6 26.3 0 0 1 72.4 92"/>
-                            <!-- спутник перед Землёй (первая половина витка) -->
-                            <g><use href="#caSat" transform="scale(0.8)"/><animateMotion dur="9s" repeatCount="indefinite" path="M247.6 92 A87.6 26.3 0 0 1 72.4 92 A87.6 26.3 0 0 1 247.6 92"/><animate attributeName="opacity" values="1;0" keyTimes="0;.5" calcMode="discrete" dur="9s" repeatCount="indefinite"/></g>
-                        </g>
-                        <text class="ca-label" x="14" y="22">h = 20 200 км · виток ≈ 12 ч</text>
-                        <text class="ca-note" x="306" y="170" text-anchor="end">Земля и орбиты в одном масштабе</text>
-                    </svg>
-                </div>
-                <div class="orbit-info">
-                    <h2>MEO</h2>
-                    <h3>Средняя околоземная орбита</h3>
-                    <div class="orbit-stats">
-                        <div class="orbit-stat"><span class="stat-icon">📏</span> Высота: 2 000–35 786 км</div>
-                        <div class="orbit-stat"><span class="stat-icon">⏱️</span> Период: 2–24 часа</div>
-                        <div class="orbit-stat"><span class="stat-icon">🧭</span> GPS / ГЛОНАСС навигация</div>
-                    </div>
-                    <p class="orbit-desc">Орбита навигационных спутников GPS и ГЛОНАСС.</p>
-                    <div class="orbit-requirements">Требования: солнечная панель, антенна, двигатель, аккумулятор, прибор</div>
-                </div>
-            </div>
-            <div class="orbit-card" onclick="selectOrbit('GEO', this)">
-                <div class="orbit-image geo-bg">
-                    <svg class="card-art" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Орбита GEO в масштабе рядом с Землёй">
-                        <use href="#caBack"/>
-                        <g transform="rotate(-12 160 92)">
-                            <ellipse class="ca-orbit" cx="160" cy="92" rx="22.3" ry="6.7"/>
-                            <ellipse class="ca-orbit" cx="160" cy="92" rx="87.6" ry="26.3"/>
-                            <ellipse class="ca-orbit-on" cx="160" cy="92" rx="139" ry="41.7"/>
-                            <!-- спутник за Землёй (вторая половина витка): Земля нарисована поверх и закрывает его -->
-                            <g opacity="0"><use href="#caSat" transform="scale(0.8)"/><animateMotion dur="16s" repeatCount="indefinite" path="M299 92 A139 41.7 0 0 1 21 92 A139 41.7 0 0 1 299 92"/><animate attributeName="opacity" values="0;1" keyTimes="0;.5" calcMode="discrete" dur="16s" repeatCount="indefinite"/></g>
-                        </g>
-                        <use href="#caEarth" x="160" y="92"/>
-                        <g transform="rotate(-12 160 92)">
-                            <path class="ca-orbit-on" d="M299 92 A139 41.7 0 0 1 21 92"/>
-                            <!-- спутник перед Землёй (первая половина витка) -->
-                            <g><use href="#caSat" transform="scale(0.8)"/><animateMotion dur="16s" repeatCount="indefinite" path="M299 92 A139 41.7 0 0 1 21 92 A139 41.7 0 0 1 299 92"/><animate attributeName="opacity" values="1;0" keyTimes="0;.5" calcMode="discrete" dur="16s" repeatCount="indefinite"/></g>
-                        </g>
-                        <text class="ca-label" x="14" y="22">h = 35 786 км · виток 24 ч</text>
-                        <text class="ca-note" x="306" y="170" text-anchor="end">Земля и орбиты в одном масштабе</text>
-                    </svg>
-                </div>
-                <div class="orbit-info">
-                    <h2>GEO</h2>
-                    <h3>Геостационарная орбита</h3>
-                    <div class="orbit-stats">
-                        <div class="orbit-stat"><span class="stat-icon">📏</span> Высота: 35 786 км</div>
-                        <div class="orbit-stat"><span class="stat-icon">⏱️</span> Период: 24 часа (синхронно)</div>
-                        <div class="orbit-stat"><span class="stat-icon">📡</span> Постоянное покрытие региона</div>
-                    </div>
-                    <p class="orbit-desc">Спутник «висит» над одной точкой Земли. ТВ-вещание, метеорология.</p>
-                    <div class="orbit-requirements">Требования: солнечная панель, антенна, двигатель, S-band приёмопередатчик, терморегуляция, система ориентации, прибор, аккумулятор</div>
-                </div>
-            </div>
+        <div id="selectedOrbitInfo">
+          <div class="forecast-head">
+            <strong id="forecastLabel" aria-live="polite"></strong>
+            <button id="reviewOrbit" type="button">К требованиям <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+          </div>
+          <dl>
+            <div><dt>Стартовая масса</dt><dd id="flightMass"></dd></div>
+            <div><dt>Энергобаланс</dt><dd id="flightPower"></dd></div>
+            <div><dt>В тени за виток</dt><dd id="flightShadow"></dd></div>
+          </dl>
         </div>
-        <div class="orbit-actions">
-            <button class="back-btn" onclick="backToAssembly()">← Назад к сборке</button>
-            <button class="fly-btn" id="flyBtn" onclick="proceedFromOrbit()" disabled>Далее: откуда запускаем →</button>
-        </div>
-        <div class="selected-orbit-info" id="selectedOrbitInfo">
-            <p>👆 Выберите орбиту, чтобы перейти к выбору космодрома</p>
-        </div>
+      </section>
+      <div id="orbitChoices" role="group" aria-label="Доступные орбиты">
+        <button type="button" class="orbit-card" data-orbit="LEO" aria-pressed="false">
+          <span class="track-title"><b>LEO</b><span>Низкая околоземная</span>
+            <svg class="track-lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+            <i aria-hidden="true"></i>
+          </span>
+          <span class="track-data">
+            <span><small>Высота</small><strong data-var="height"></strong></span>
+            <span><small>Период</small><strong data-var="period"></strong></span>
+            <span><small>Скорость</small><strong data-var="speed"></strong></span>
+          </span>
+          <span class="track-foot"><span>Съёмка Земли и эксперименты</span><span class="track-state"></span></span>
+        </button>
+        <button type="button" class="orbit-card" data-orbit="MEO" aria-pressed="false">
+          <span class="track-title"><b>MEO</b><span>Средняя околоземная</span>
+            <svg class="track-lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+            <i aria-hidden="true"></i>
+          </span>
+          <span class="track-data">
+            <span><small>Высота</small><strong data-var="height"></strong></span>
+            <span><small>Период</small><strong data-var="period"></strong></span>
+            <span><small>Скорость</small><strong data-var="speed"></strong></span>
+          </span>
+          <span class="track-foot"><span>Спутниковая навигация</span><span class="track-state"></span></span>
+        </button>
+        <button type="button" class="orbit-card" data-orbit="GEO" aria-pressed="false">
+          <span class="track-title"><b>GEO</b><span>Геостационарная</span>
+            <svg class="track-lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+            <i aria-hidden="true"></i>
+          </span>
+          <span class="track-data">
+            <span><small>Высота</small><strong data-var="height"></strong></span>
+            <span><small>Период</small><strong data-var="period"></strong></span>
+            <span><small>Скорость</small><strong data-var="speed"></strong></span>
+          </span>
+          <span class="track-foot"><span>Связь и метеонаблюдение</span><span class="track-state"></span></span>
+        </button>
+      </div>
     </div>
-
+  </div>
+</section>
     <!-- ЭКРАН «ОТКУДА ЗАПУСКАЕМ»: Земля и космодромы (cosmo.js, 3D — globe3d.js) -->
     <div id="globeScreen" class="orbit-screen globe-screen" style="display: none;">
         <div class="gs-view" id="globeView">
@@ -439,7 +449,7 @@
             <div class="gl-tip" id="glTip" hidden></div>
         </div>
         <div class="gs-top" id="gsTop">
-            <button type="button" class="back-btn" onclick="Cosmo.backToOrbit()">← К орбите</button>
+            <span aria-hidden="true"></span>
             <div class="gs-title"><h1 id="gsTitle">Откуда запускаем?</h1><p id="gsSub"></p></div>
             <button type="button" class="back-btn" id="gsAllBtn" onclick="Cosmo.showAll()" hidden>Вся Земля</button>
         </div>
@@ -450,69 +460,93 @@
         </div>
         <!-- панель спрятана за краем экрана и выезжает по нажатию -->
         <aside class="gs-panel" id="gsPanel" aria-label="Сведения">
-            <button type="button" class="gs-close" onclick="Cosmo.showAll()" aria-label="Закрыть панель">✕</button>
+            <button type="button" class="gs-close" title="Закрыть панель" onclick="Cosmo.showAll()" aria-label="Закрыть панель">✕</button>
             <div class="gs-panel-body" id="gsPanelBody"></div>
             <div class="gs-panel-foot" id="gsPanelFoot"></div>
         </aside>
     </div>
 
     <!-- ЭКРАН ВЫБОРА ВЫПУСКАТЕЛЯ И НОСИТЕЛЯ (данные — launchers.json через GET /launchers; 3D — deployers3d.js) -->
-    <div id="carrierScreen" class="orbit-screen carrier-screen" style="display: none;">
-        <div class="orbit-header">
-            <h1 id="carrierTitle">🚀 Носитель и выпускатель</h1>
-            <p id="carrierIntro">Спутник сам на орбиту не выходит: его везёт ракета, а от ракеты отделяет выпускатель.</p>
-        </div>
-        <div class="carrier-layout">
-            <section class="carrier-panel" aria-label="Выпускатель">
-                <h2 class="carrier-h"><span class="carrier-step">1</span> Выпускатель <small>отделяет спутник от ракеты</small></h2>
-                <div class="deployer-tabs" id="deployerTabs" role="tablist"></div>
-                <div class="deployer-view" id="deployerView">
-                    <div class="deployer-fallback" id="deployerFallback" hidden>3D-модель не загрузилась: проверьте соединение и обновите страницу.</div>
-                    <div class="deployer-hint">потяните, чтобы повернуть · колесо мыши — приблизить</div>
-                    <button type="button" class="deployer-play" id="deployerPlay" onclick="playSeparation()">▶ Показать отделение</button>
-                </div>
-                <div class="deployer-info">
-                    <div class="deployer-fit" id="deployerFit"></div>
-                    <p class="deployer-summary" id="deployerSummary"></p>
-                    <ul class="deployer-facts" id="deployerFacts"></ul>
-                    <button type="button" class="src-link" id="deployerSrc" onclick="openDeployerSources()">Откуда эти цифры</button>
-                </div>
-            </section>
-            <section class="carrier-panel" aria-label="Носитель">
-                <h2 class="carrier-h"><span class="carrier-step">2</span> Носитель <small>ракета, которая довезёт спутник до орбиты</small></h2>
-                <div class="launcher-split">
-                    <div class="launcher-cards" id="launcherCards"></div>
-                    <!-- Ракета сбоку: rockets3d.js. Все четыре — в одном масштабе -->
-                    <div class="rocket-box">
-                        <div class="rocket-tools" id="rocketTools">
-                            <button type="button" class="rocket-btn" id="rocketAllBtn" onclick="showAllRockets()">Все 4 в масштабе</button>
-                            <button type="button" class="rocket-btn" id="rocketStagesBtn" onclick="toggleStages()" disabled>✂ Разобрать по ступеням</button>
-                        </div>
-                        <div class="rocket-view" id="rocketView">
-                            <div class="rocket-fallback" id="rocketFallback" hidden>3D ракет не загрузилось: цифры и ступени показаны ниже.</div>
-                        </div>
-                        <div class="rocket-caption" id="rocketCaption"></div>
+    <section id="carrierScreen" style="display:none" aria-labelledby="carrierTitle">
+        <div class="bay-page">
+            <div class="bay-head">
+                <h1 id="carrierTitle">Носитель и выпускатель</h1>
+                <div id="carrierIntro"></div>
+            </div>
+            <nav class="bay-switch" aria-label="Выбор оборудования">
+                <button type="button" data-bay="rocket" aria-pressed="true">Носитель</button>
+                <button type="button" data-bay="release" aria-pressed="false">Выпускатель</button>
+            </nav>
+            <div class="bay-main">
+                <section class="bay-panel bay-rocket" id="bayRocket" aria-label="Носитель">
+                    <div class="bay-bar">
+                        <h2>Носитель</h2>
+                        <button class="bay-link" id="specButton" type="button" data-sheet="rocketData">Сравнить носители</button>
                     </div>
-                </div>
-                <button type="button" class="lab-cta" id="stageLabBtn" onclick="openStageLab()">
-                    <span class="lab-cta-title">🎓 Почему ракете нужны ступени?</span>
-                    <span class="lab-cta-sub">посчитай по настоящим массам ступеней · формула Циолковского</span>
-                </button>
-                <div class="rocket-data" id="rocketData"></div>
-                <ul class="carrier-rules" id="carrierRules"></ul>
-            </section>
+                    <div class="bay-grid">
+                        <div id="launcherCards" aria-label="Ракеты выбранного космодрома"></div>
+                        <div class="bay-model">
+                            <div class="rocket-view" id="rocketView">
+                                <div class="rocket-fallback" id="rocketFallback" hidden>3D-просмотр недоступен. Выберите ракету в списке.</div>
+                            </div>
+                            <div id="rocketCaption"></div>
+                        </div>
+                    </div>
+                    <div class="bay-actions" id="rocketTools">
+                        <button type="button" id="rocketAllBtn" onclick="showAllRockets()">Все в масштабе</button>
+                        <button type="button" id="rocketStagesBtn" onclick="toggleStages()" disabled>Разобрать по ступеням</button>
+                    </div>
+                </section>
+                <section class="bay-panel bay-release" id="bayRelease" aria-label="Выпускатель">
+                    <div class="bay-bar">
+                        <h2>Выпускатель</h2>
+                        <button class="bay-link" type="button" data-sheet="releaseFacts">Как устроен</button>
+                    </div>
+                    <div id="deployerTabs" role="group" aria-label="Механизм отделения"></div>
+                    <div class="bay-model">
+                        <div class="deployer-view" id="deployerView">
+                            <div class="deployer-fallback" id="deployerFallback" hidden>3D-просмотр недоступен. Описание механизма есть в разделе «Как устроен».</div>
+                        </div>
+                        <div class="bay-hint">Потяните, чтобы повернуть модель</div>
+                    </div>
+                    <div id="deployerFit" role="status"></div>
+                    <div class="bay-actions">
+                        <button type="button" id="deployerPlay" onclick="playSeparation()">Показать отделение</button>
+                    </div>
+                </section>
+                <aside class="bay-panel" id="baySheet" hidden aria-labelledby="sheetTitle">
+                    <div class="bay-bar">
+                        <h2 id="sheetTitle"></h2>
+                        <button type="button" class="sheet-close" aria-label="Закрыть сведения" title="Закрыть (Esc)">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+                        </button>
+                    </div>
+                    <div id="sheetBody">
+                        <div id="rocketData" hidden></div>
+                        <div id="releaseFacts" hidden>
+                            <h3 id="deviceName"></h3>
+                            <p id="deployerSummary"></p>
+                            <ul class="deployer-facts" id="deployerFacts"></ul>
+                            <button type="button" class="src-link" id="deployerSrc" onclick="openDeployerSources()">Источники</button>
+                        </div>
+                        <ul id="carrierRules" hidden></ul>
+                    </div>
+                </aside>
+            </div>
+            <div class="bay-footer">
+                <div id="carrierSummary" role="status"></div>
+                <nav aria-label="Справка о запуске">
+                    <button class="bay-link" type="button" id="stageLabBtn" onclick="openStageLab()">Зачем нужны ступени?</button>
+                    <button class="bay-link" type="button" data-sheet="carrierRules">Правила запуска</button>
+                </nav>
+            </div>
         </div>
-        <div class="orbit-actions">
-            <button class="back-btn" id="carrierBackBtn" onclick="backToOrbit()">← Назад к орбите</button>
-            <button class="fly-btn" id="carrierFlyBtn" onclick="launchSatellite()" disabled>ПОЛЕТЕТЬ</button>
-        </div>
-        <div class="selected-orbit-info" id="carrierSummary"><p>👆 Выберите носитель</p></div>
-    </div>
+    </section>
 
     <!-- Окно «Почему ракете нужны ступени»: содержимое строит stagelab.js -->
     <dialog class="module-dialog stage-lab" id="stageLab" aria-labelledby="slTitle">
         <button type="button" class="module-dialog-close" onclick="StageLab.close()" aria-label="Закрыть">✕</button>
-        <h3 id="slTitle">🎓 Почему ракете нужны ступени</h3>
+        <h3 id="slTitle">Почему ракете нужны ступени</h3>
         <div id="slBody"></div>
     </dialog>
 
@@ -529,98 +563,119 @@
         <!-- Анимация выхода на орбиту (рисует launch-scene.js); после запуска остаётся фоном -->
         <canvas class="launch-scene" id="launchScene" aria-hidden="true"></canvas>
         <div class="launch-animation" id="launchAnimation">
-            <div class="launch-text">Запуск</div>
-            <div class="launch-stages" id="launchStages"></div>
+            <div class="launch-text">Ход запуска</div>
+            <div class="launch-stages" id="launchStages" role="log" aria-live="polite"></div>
         </div>
         <div class="launch-result" id="launchResult" style="display: none;">
-            <!-- Отказ: заполняет renderFailure() в app.js -->
-            <section class="fail-panel" id="failPanel" hidden>
-                <div class="fail-emblem" id="failEmblem" aria-hidden="true"></div>
-                <div class="fail-body">
-                    <div class="fail-kicker">Запуск отменён</div>
-                    <h1 class="fail-title" id="failTitle"></h1>
-                    <p class="fail-lead" id="failLead"></p>
-                    <ul class="fail-missing" id="failMissing" hidden></ul>
-                    <div class="fail-meters" id="failMeters" hidden></div>
-                    <div class="fail-facts" id="failFacts"></div>
-                    <div class="fail-hint">
-                        <b>Что исправить</b>
-                        <p id="failHint"></p>
+            <div class="outcome-left">
+                <header class="outcome-heading">
+                    <h1 id="resultTitle" tabindex="-1"></h1>
+                    <div id="resultMessage"></div>
+                </header>
+                <div id="orbitWindow" aria-hidden="true"></div>
+                <div id="orbitReadings"></div>
+            </div>
+            <div class="outcome-panel">
+                <section class="fail-panel" id="failPanel" hidden>
+                    <div class="fail-body" role="region" aria-label="Причина и рекомендации" tabindex="0">
+                        <div class="fail-emblem" id="failEmblem" aria-hidden="true"></div>
+                        <h2 class="fail-title" id="failTitle"></h2>
+                        <p class="fail-lead" id="failLead"></p>
+                        <ul class="fail-missing" id="failMissing" hidden></ul>
+                        <div class="fail-meters" id="failMeters" hidden></div>
+                        <div class="fail-facts" id="failFacts"></div>
+                        <div class="fail-hint">
+                            <b>Что исправить</b>
+                            <p id="failHint"></p>
+                        </div>
                     </div>
                     <div class="fail-actions">
-                        <button class="fly-btn" id="failCarrierBtn" onclick="returnToCarrierAfterFailure()" hidden>← К выбору носителя</button>
-                        <button class="fly-btn" id="failAssemblyBtn" onclick="returnToAssemblyAfterFailure()">← Вернуться к сборке</button>
-                        <button class="back-btn" onclick="resetAll()">Собрать новый спутник</button>
+                        <button class="fly-btn" id="failCarrierBtn" onclick="returnToCarrierAfterFailure()" hidden>Выбрать носитель</button>
+                        <button class="fly-btn" id="failAssemblyBtn" onclick="returnToAssemblyAfterFailure()">Изменить сборку</button>
+                        <button class="back-btn" onclick="resetAll()">Новый спутник</button>
                     </div>
-                </div>
-            </section>
-            <div class="result-grid" id="resultGrid">
-                <!-- Левая колонка: итог запуска и состав спутника -->
-                <div class="result-main">
-                    <h1 id="resultTitle">Результат</h1>
-                    <p id="resultMessage"></p>
-                    <div class="result-stats" id="resultStats"></div>
-                    <div class="result-modules" id="resultModules" hidden>
-                        <div class="result-section-title"><b>Состав спутника</b><span id="resultModulesTotal"></span></div>
-                        <div id="resultModulesList"></div>
+                </section>
+                <div class="result-grid" id="resultGrid">
+                    <nav class="report-tabs" aria-label="Разделы отчёта">
+                        <button type="button" aria-controls="resultStats">Параметры</button>
+                        <button type="button" aria-controls="resultModules">Состав<span id="moduleCount"></span></button>
+                        <button type="button" aria-controls="resultAnalog">Сравнение</button>
+                    </nav>
+                    <div class="report-body" tabindex="0" role="region" aria-label="Подробности запуска">
+                        <section id="resultStats" aria-label="Параметры запуска">
+                            <div id="reportRows"></div>
+                            <button id="compareShortcut" type="button">
+                                <span>Похожий спутник<strong id="relatedName"></strong></span>
+                                <span id="relatedMatch"></span><span aria-hidden="true">›</span>
+                            </button>
+                        </section>
+                        <section class="result-modules" id="resultModules" hidden>
+                            <div class="result-section-title"><b>Состав спутника</b><span id="resultModulesTotal"></span></div>
+                            <div id="resultModulesList"></div>
+                        </section>
+                        <aside class="analog-card" id="resultAnalog" hidden>
+                            <div class="analog-kicker">Похожий реальный спутник</div>
+                            <figure class="analog-art">
+                                <img id="analogImg" alt="">
+                                <figcaption id="analogCaption"></figcaption>
+                            </figure>
+                            <div class="analog-name"><h3 id="analogName"></h3><span id="analogNameEn"></span></div>
+                            <div class="analog-meta" id="analogMeta"></div>
+                            <div class="analog-match" id="analogMatch" title="Оценка сходства: конструкция 30% · орбита 25% · масса 20% · начинка 25%">
+                                <span class="analog-match-label" id="analogLabel"></span>
+                                <span class="analog-match-bar"><i id="analogBar"></i></span>
+                                <span class="analog-match-pct" id="analogPct"></span>
+                            </div>
+                            <ul class="analog-why" id="analogWhy"></ul>
+                            <p class="analog-summary" id="analogSummary"></p>
+                            <div class="analog-specs">
+                                <span class="head"></span><span class="head" id="analogSpecName"></span><span class="head">ваш</span>
+                                <span class="key">Масса</span><span class="real" id="analogMass"></span><span class="yours" id="yourMass"></span>
+                                <span class="key">Орбита</span><span class="real" id="analogOrbit"></span><span class="yours" id="yourOrbit"></span>
+                                <span class="key">Корпус</span><span class="real" id="analogClass"></span><span class="yours" id="yourClass"></span>
+                            </div>
+                            <ol class="analog-facts" id="analogFacts"></ol>
+                            <div class="analog-fate"><b>Судьба.</b> <span id="analogFate"></span></div>
+                            <div class="analog-foot">
+                                <a id="analogLink" target="_blank" rel="noopener noreferrer">Статья в Википедии ↗</a>
+                                <span id="analogAlt"></span>
+                            </div>
+                        </aside>
                     </div>
                     <div class="result-actions">
-                        <button class="back-btn" id="backToBuildBtn" onclick="returnToAssemblyAfterFailure()" hidden>← Вернуться к сборке</button>
-                        <button class="fly-btn" onclick="resetAll()">Собрать новый спутник</button>
+                        <button class="back-btn" id="backToBuildBtn" onclick="returnToAssemblyAfterFailure()">Изменить сборку</button>
+                        <button class="fly-btn" onclick="resetAll()">Новый спутник</button>
                     </div>
                 </div>
-
-                <!-- Правая колонка: похожий реальный спутник (только при успехе) -->
-                <aside class="analog-card" id="resultAnalog" hidden>
-                    <div class="analog-kicker">Ваш спутник похож на реальный</div>
-                    <figure class="analog-art">
-                        <img id="analogImg" alt="">
-                        <figcaption id="analogCaption"></figcaption>
-                    </figure>
-                    <div class="analog-name"><h3 id="analogName"></h3><span id="analogNameEn"></span></div>
-                    <div class="analog-meta" id="analogMeta"></div>
-                    <div class="analog-match" id="analogMatch" title="Оценка сходства: конструкция 30% · орбита 25% · масса 20% · начинка 25%">
-                        <span class="analog-match-label" id="analogLabel"></span>
-                        <span class="analog-match-bar"><i id="analogBar"></i></span>
-                        <span class="analog-match-pct" id="analogPct"></span>
-                    </div>
-                    <ul class="analog-why" id="analogWhy"></ul>
-                    <p class="analog-summary" id="analogSummary"></p>
-                    <div class="analog-specs">
-                        <span class="head"></span><span class="head" id="analogSpecName"></span><span class="head">ваш</span>
-                        <span class="key">Масса</span><span class="real" id="analogMass"></span><span class="yours" id="yourMass"></span>
-                        <span class="key">Орбита</span><span class="real" id="analogOrbit"></span><span class="yours" id="yourOrbit"></span>
-                        <span class="key">Корпус</span><span class="real" id="analogClass"></span><span class="yours" id="yourClass"></span>
-                    </div>
-                    <ol class="analog-facts" id="analogFacts"></ol>
-                    <div class="analog-fate"><b>Судьба.</b> <span id="analogFate"></span></div>
-                    <div class="analog-foot">
-                        <a id="analogLink" target="_blank" rel="noopener noreferrer">Статья в Википедии ↗</a>
-                        <span id="analogAlt"></span>
-                    </div>
-                </aside>
             </div>
         </div>
     </div>
 
     <!-- Шаблоны строк экрана результата (заполняет app.js) -->
-    <template id="tplKpi">
-        <div class="result-kpi"><div class="kpi-label"></div><div class="kpi-value"></div><div class="kpi-sub"></div></div>
-    </template>
     <template id="tplModuleRow">
         <div class="result-module"><img class="module-icon" alt=""><span class="module-name"></span><span class="module-tech"></span><span class="module-mass"></span></div>
     </template>
 
     <!-- Карточка модуля на складе (заполняет buildWarehouse в app.js) -->
+    <dialog id="mathDialog" aria-labelledby="mathTitle">
+  <form method="dialog"><button aria-label="Закрыть расчёты">×</button></form>
+  <div id="mathContext"></div>
+  <h2 id="mathTitle">Расчёты сборки</h2>
+  <nav aria-label="Разделы расчёта">
+    <button data-formula="mass">Масса</button><button data-formula="energy">Энергия</button><button data-formula="battery">Батарея</button><button data-formula="orbit">Орбита</button>
+  </nav>
+  <div id="mathSteps"></div>
+  <p class="mathNote">Учебная модель Orbit Logic. Значения округлены для показа. Проверка при запуске учитывает также носитель и выпускатель.</p>
+</dialog>
     <template id="tplModuleCard">
         <div class="module-card" draggable="true">
             <img class="module-img" alt="" draggable="false">
             <div class="module-text">
                 <div class="name"></div>
-                <div class="stats"></div>
+                <div class="stats"></div><div class="partStatus"></div>
             </div>
             <button type="button" class="module-info-btn" title="Подробнее о модуле" aria-label="Подробнее о модуле">!</button>
-            <div class="badge"></div>
+            
         </div>
     </template>
 
@@ -638,17 +693,31 @@
         <p class="module-dialog-desc" id="mdDescription"></p>
         <dl class="module-dialog-specs" id="mdSpecs"></dl>
         <div class="module-dialog-tags" id="mdTags"></div>
+        <div id="partImpact"></div><div class="dataNote">Учебные характеристики из каталога Orbit Logic</div>
         <div class="module-dialog-actions">
-            <button type="button" class="select-type-btn" id="mdInstall">Установить на спутник</button>
+            <button type="button" id="mdRemove" hidden>Снять</button><button type="button" class="select-type-btn" id="mdInstall">Установить на спутник</button>
         </div>
     </dialog>
 
     <!-- Плашка состояния каталога модулей (сервер недоступен и т.п.) -->
-    <div class="catalog-banner" id="catalogBanner" hidden>
+    <div class="catalog-banner" id="catalogBanner" role="alert" hidden>
         <span id="catalogBannerText"></span>
         <button type="button" id="catalogRetryBtn" onclick="loadCatalog()" hidden>Повторить</button>
     </div>
 
+    <dialog id="choiceDialog" aria-labelledby="choiceTitle" aria-describedby="choiceText">
+        <form method="dialog">
+            <h2 id="choiceTitle"></h2>
+            <p id="choiceText"></p>
+            <div class="choice-buttons">
+                <button value="cancel" autofocus>Отмена</button>
+                <button id="choiceAccept" value="accept"></button>
+            </div>
+        </form>
+    </dialog>
+    <div id="uiTip" hidden aria-hidden="true"></div>
+    <div id="uiNotice" role="status" aria-live="polite"></div>
+    <script src="interface.js"></script>
     <script src="launch-scene.js"></script>
     <script src="models3d.js"></script>
     <script src="deployers3d.js"></script>
@@ -670,7 +739,13 @@
             }
         }
     </script>
+    <script src="results.js"></script>
     <script src="app.js"></script>
 
-</body>
+<script src="mission.js"></script>
+<script src="space.js"></script>
+<script src="requirements.js"></script>
+<script src="studio.js"></script>
+<script src="parts.js"></script>
+<script src="telemetry.js"></script><script src="modules-ui.js"></script><script src="hulls.js"></script><script src="flight-earth.js"></script><script src="orbits.js"></script><script src="carrier.js"></script></body>
 </html>
